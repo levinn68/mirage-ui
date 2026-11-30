@@ -106,12 +106,16 @@ fun IPhone17StatusBarWithIsland(
     telemetry: DeviceTelemetry,
     islandExpanded: Boolean,
     liveBannerText: String?,
+    jiggleMode: Boolean,
     activeTheme: ThemeDefinition,
     themes: List<ThemeDefinition>,
     onToggleIsland: () -> Unit,
     onSelectThemeQuick: (String) -> Unit,
     onOpenControlCenter: () -> Unit,
+    onOpenCustomize: () -> Unit,
+    onOpenLockScreen: () -> Unit,
     onOpenThemeStudio: () -> Unit,
+    onExitJiggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -134,7 +138,36 @@ fun IPhone17StatusBarWithIsland(
             .padding(top = 10.dp, start = 20.dp, end = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (!islandExpanded) {
+        if (jiggleMode) {
+            // Authentic iOS Edit Home Screen top pills ("Customize" on left, "Done" on right)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.24f))
+                        .border(0.9.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                        .clickable { onOpenCustomize() }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text("Customize", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(IosBlueColor)
+                        .clickable { onExitJiggle() }
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                ) {
+                    Text("Done", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else if (!islandExpanded) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +181,9 @@ fun IPhone17StatusBarWithIsland(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
-                    modifier = Modifier.width(64.dp)
+                    modifier = Modifier
+                        .width(64.dp)
+                        .clickable { onOpenLockScreen() }
                 )
 
                 CompactDynamicIsland(
@@ -183,6 +218,8 @@ fun IPhone17StatusBarWithIsland(
                 onCollapse = onToggleIsland,
                 onSelectThemeQuick = onSelectThemeQuick,
                 onOpenControlCenter = onOpenControlCenter,
+                onOpenCustomize = onOpenCustomize,
+                onOpenLockScreen = onOpenLockScreen,
                 onOpenThemeStudio = onOpenThemeStudio
             )
         }
@@ -271,6 +308,8 @@ private fun ExpandedDynamicIsland(
     onCollapse: () -> Unit,
     onSelectThemeQuick: (String) -> Unit,
     onOpenControlCenter: () -> Unit,
+    onOpenCustomize: () -> Unit,
+    onOpenLockScreen: () -> Unit,
     onOpenThemeStudio: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
@@ -328,7 +367,7 @@ private fun ExpandedDynamicIsland(
             Text(timeText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -368,31 +407,32 @@ private fun ExpandedDynamicIsland(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(IosBlueColor)
-                    .clickable { onOpenControlCenter() }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Control Center", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .clickable { onOpenThemeStudio() }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Theme Studio", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
+            IslandPillAction("Control", IosBlueColor, onOpenControlCenter, Modifier.weight(1f))
+            IslandPillAction("Customize", Color.White.copy(alpha = 0.18f), onOpenCustomize, Modifier.weight(1f))
+            IslandPillAction("Lock", Color.White.copy(alpha = 0.18f), onOpenLockScreen, Modifier.weight(1f))
+            IslandPillAction("Studio", Color.White.copy(alpha = 0.18f), onOpenThemeStudio, Modifier.weight(1f))
         }
+    }
+}
+
+@Composable
+private fun IslandPillAction(
+    label: String,
+    bgColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -482,6 +522,8 @@ fun IPhone17ControlCenterOverlay(
     onOpenBluetooth: () -> Unit,
     onOpenDisplay: () -> Unit,
     onOpenSound: () -> Unit,
+    onOpenCustomize: () -> Unit,
+    onOpenLockScreen: () -> Unit,
     onLaunchQuickTool: (IosAppIconKind) -> Unit,
     onOpenThemeStudio: () -> Unit,
     onClose: () -> Unit
@@ -516,15 +558,26 @@ fun IPhone17ControlCenterOverlay(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.20f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.42f), CircleShape)
-                    .clickable { onClose() }
-                    .padding(horizontal = 16.dp, vertical = 7.dp)
-            ) {
-                Text("Done", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable { onOpenLockScreen() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text("Lock", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.22f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.42f), CircleShape)
+                        .clickable { onClose() }
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                ) {
+                    Text("Done", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
 
@@ -588,16 +641,29 @@ fun IPhone17ControlCenterOverlay(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(IosBlueColor)
-                        .clickable { onOpenThemeStudio() }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Theme Studio", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.18f))
+                            .clickable { onOpenCustomize() }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Icons", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(IosBlueColor)
+                            .clickable { onOpenThemeStudio() }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Studio", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
