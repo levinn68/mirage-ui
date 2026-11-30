@@ -38,17 +38,17 @@ jobs:
       - name: Prepare versioned APK & checksum
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-0.7.0-debug.apk
-          ls -lh dist/mirage-ui-0.7.0-debug.apk
-          sha256sum dist/mirage-ui-0.7.0-debug.apk | tee dist/mirage-ui-0.7.0-debug.apk.sha256
+          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-1.0.0-debug.apk
+          ls -lh dist/mirage-ui-1.0.0-debug.apk
+          sha256sum dist/mirage-ui-1.0.0-debug.apk | tee dist/mirage-ui-1.0.0-debug.apk.sha256
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mirage-ui-debug-apk
           path: |
-            dist/mirage-ui-0.7.0-debug.apk
-            dist/mirage-ui-0.7.0-debug.apk.sha256
+            dist/mirage-ui-1.0.0-debug.apk
+            dist/mirage-ui-1.0.0-debug.apk.sha256
           if-no-files-found: error
 
       - name: Upload unit test report
@@ -62,20 +62,19 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.7.0-debug
-          name: MIRAGE UI v0.7.0 Debug (iPhone 17 Pro Max Full-Stack Bugfix & Polish)
+          tag_name: v1.0.0-debug
+          name: MIRAGE UI v1.0.0 Debug (iPhone 17 Pro Max Full iOS 26 Overhaul)
           prerelease: true
           make_latest: "true"
           body: |
-            Installable debug build of **MIRAGE UI v0.7.0** — Full-Stack Bugfix & Polish for **iPhone 17 Pro Max (iOS 26 Liquid Glass)**.
+            Installable debug build of **MIRAGE UI v1.0.0** — Massive **iPhone 17 Pro Max (iOS 26 Liquid Glass)** UI/UX Overhaul.
 
-            - Fixed vertical scroll / Control Center gesture conflict (swipe down on top bar opens Control Center without interfering with app grids)
-            - Fixed display cutout / rounded-corner clipping with `displayCutoutPadding` & `SHORT_EDGES`
-            - Live ticking analog Clock & live Calendar icons + 10s telemetry refresh (real Battery + Charging, RAM %, Storage %)
-            - Real working Flashlight toggle (`CameraManager.setTorchMode`), native Android Internet & Volume panels, and Quick Tools in Control Center
-            - Tap-outside dismiss + animated Live Activity toast inside Dynamic Island
-            - Unified iOS 26 Liquid Glass wallpaper in Theme Studio + live `ON_RESUME` refresh for installed apps & default launcher status
-            - Tap `mirage-ui-0.7.0-debug.apk` below to download and install directly on Android.
+            - **Interactive iPhone 17 Pro Max Lock Screen**: Massive 94sp depth clock, inline telemetry pills, Liquid Glass notification card, real Flashlight & Camera buttons, and Swipe-Up-to-Unlock drag physics.
+            - **iOS Today View (Swipe Right from Home)**: Live HH:mm:ss clock & day progress bar, real Battery/RAM/Storage telemetry cards, and 1-tap wallpaper switcher.
+            - **iOS App Library with 2x2 Liquid Glass Category Folders**: Automatic categorization (`Social`, `Media & Fun`, `Tools & Dev`, `Productivity`, `Utilities`, `System`) with expandable glass folder modals.
+            - **Real iOS Jiggle Edit Mode + iOS 18/26 Customize Sheet**: Switch live between 4 icon styles (`Default`, `Dark`, `Clear Glass`, `Tinted`), `Small` vs `Large` (label-free) icons, and 6 animated breathing iPhone 17 Pro Max wallpapers (`Sapphire 17`, `Desert Titanium`, `Glacial Cyan`, `Cosmic Violet`, `Emerald Aurora`, `Obsidian Chrome`).
+            - **Haptic Feedback** + **Dynamic Island Live Activity** + **Interactive Control Center** with real Flashlight, Brightness & Volume sliders.
+            - Tap `mirage-ui-1.0.0-debug.apk` below to download and install directly on Android.
           files: |
-            dist/mirage-ui-0.7.0-debug.apk
-            dist/mirage-ui-0.7.0-debug.apk.sha256
+            dist/mirage-ui-1.0.0-debug.apk
+            dist/mirage-ui-1.0.0-debug.apk.sha256
