@@ -144,6 +144,14 @@ class ThemeStateHolder(
         applyThemeById(targetId)
     }
 
+    /**
+     * Explicit 1-tap apply used by Dynamic Island / Control Center quick theme switcher.
+     */
+    fun applyThemeQuick(themeId: String) {
+        selectTheme(themeId)
+        applyThemeById(themeId)
+    }
+
     fun retryApply() {
         applySelectedTheme()
     }
