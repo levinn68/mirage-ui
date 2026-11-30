@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.mirageui.app.theme.catalog.BuiltInThemeCatalog
 import com.mirageui.app.theme.data.SharedPrefsThemeDataSource
 import com.mirageui.app.theme.diagnostics.InMemoryThemeDiagnosticsLogger
@@ -22,6 +25,7 @@ class MirageHomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        applyFullScreenIphoneStatusBarMode()
 
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics = diagnostics)
@@ -49,6 +53,7 @@ class MirageHomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyFullScreenIphoneStatusBarMode()
         if (::stateHolder.isInitialized) {
             stateHolder.restoreOnLaunch()
         }
@@ -57,5 +62,13 @@ class MirageHomeActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         launcherScope.cancel()
+    }
+
+    private fun applyFullScreenIphoneStatusBarMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
     }
 }

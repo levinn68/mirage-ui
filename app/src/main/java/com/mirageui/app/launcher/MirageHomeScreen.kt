@@ -1,12 +1,8 @@
 package com.mirageui.app.launcher
 
 import android.content.Intent
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -18,21 +14,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -64,29 +58,25 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mirageui.app.MainActivity
-import com.mirageui.app.theme.model.ThemeDefinition
 import com.mirageui.app.theme.ui.MirageTheme
 import com.mirageui.app.theme.ui.MirageThemeProvider
 import com.mirageui.app.theme.ui.ThemeStateHolder
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-
-private val IosBlue = Color(0xFF0A84FF)
-private val IosGreen = Color(0xFF34C759)
-private val IosOrange = Color(0xFFFF9F0A)
-private val IosRed = Color(0xFFFF3B30)
 
 @Composable
 fun MirageHomeScreen(
@@ -137,61 +127,68 @@ fun MirageHomeScreen(
         appsRepository.sortForIosHomePages(allApps, pinnedPackages, dockApps)
     }
 
-    // Page 0: 2 iOS Widgets + 12 apps (3 rows x 4)
-    // Page 1: 20 apps (5 rows x 4)
-    // Page 2: iOS App Library (all apps + instant search)
     val page0Apps = remember(orderedApps) { orderedApps.take(12) }
     val page1Apps = remember(orderedApps) { orderedApps.drop(12).take(20) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
 
     val filteredApps = remember(allApps, searchQuery) {
         val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) allApps else allApps.filter {
-            it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+        if (q.isEmpty()) allApps else allApps.filter { app ->
+            val iosName = IosIconPackMapper.resolveDisplayName(app).lowercase()
+            iosName.contains(q) || app.label.lowercase().contains(q) || app.packageName.lowercase().contains(q)
         }
     }
 
     val timeText = remember(nowMillis) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis))
     }
-    val dayOfWeekText = remember(nowMillis) {
-        SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(nowMillis)).uppercase()
+    val dateShortText = remember(nowMillis) {
+        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(nowMillis))
     }
-    val dayNumberText = remember(nowMillis) {
-        SimpleDateFormat("d", Locale.getDefault()).format(Date(nowMillis))
-    }
-    val monthText = remember(nowMillis) {
-        SimpleDateFormat("MMM", Locale.getDefault()).format(Date(nowMillis))
+    val isDaytime = remember(nowMillis) {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        cal.get(Calendar.HOUR_OF_DAY) in 6..17
     }
 
     MirageThemeProvider(tokens = themeState.activeTheme.tokens) {
         val tokens = MirageTheme.tokens
 
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF030712)) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                totalDrag += dragAmount
+                                if (totalDrag > 95f && !controlCenterOpen && !spotlightOpen) {
+                                    controlCenterOpen = true
+                                    totalDrag = 0f
+                                }
+                            }
+                        )
+                    }
+            ) {
                 // Procedural iPhone 17 Pro Max Liquid Glass Wallpaper
                 Ios17LiquidWallpaper(themeId = themeState.activeTheme.id)
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
                         .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.height(6.dp))
-
-                    // Authentic Interactive Dynamic Island
-                    DynamicIslandCapsule(
-                        expanded = islandExpanded,
+                    // Authentic iPhone 17 Pro Max Status Bar + Integrated Dynamic Island
+                    IPhone17StatusBarWithIsland(
                         timeText = timeText,
                         batteryPct = batteryPct,
+                        islandExpanded = islandExpanded,
                         activeTheme = themeState.activeTheme,
                         themes = themeState.themes,
-                        onToggleExpand = { islandExpanded = !islandExpanded },
-                        onSelectThemeQuick = { id ->
-                            stateHolder.applyThemeQuick(id)
-                        },
+                        onToggleIsland = { islandExpanded = !islandExpanded },
+                        onSelectThemeQuick = { id -> stateHolder.applyThemeQuick(id) },
                         onOpenControlCenter = {
                             islandExpanded = false
                             controlCenterOpen = true
@@ -204,9 +201,9 @@ fun MirageHomeScreen(
                         }
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
 
-                    // Swipeable iPhone Home Screen Pages + App Library
+                    // Swipeable iPhone 17 Pro Max Home Pages + App Library
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -218,23 +215,22 @@ fun MirageHomeScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 18.dp),
+                                        .padding(horizontal = 20.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // Top Row: Dual 2x2 iOS 26 Liquid Glass Widgets
+                                    // Dual 2x2 iOS 26 Liquid Glass Widgets with authentic labels underneath
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
-                                        IosClockDateWidget(
-                                            dayOfWeek = dayOfWeekText,
-                                            dayNumber = dayNumberText,
-                                            monthText = monthText,
+                                        IosWeatherClockWidget(
                                             timeText = timeText,
+                                            dateShortText = dateShortText,
+                                            isDaytime = isDaytime,
                                             themeName = themeState.activeTheme.name,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        IosBatteryControlWidget(
+                                        IosFourRingBatteriesWidget(
                                             batteryPct = batteryPct,
                                             onOpenControlCenter = { controlCenterOpen = true },
                                             onOpenThemeStudio = {
@@ -247,15 +243,15 @@ fun MirageHomeScreen(
                                         )
                                     }
 
-                                    // 4x3 Full-Bleed iOS Squircle App Grid
+                                    // 4x3 Full-Size 62dp iOS 26 Squircle App Grid
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(4),
                                         modifier = Modifier.weight(1f),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
                                         items(page0Apps, key = { it.packageName }) { app ->
-                                            IosAppIconTile(
+                                            Ios17AppIconTile(
                                                 app = app,
                                                 onClick = { LauncherSystemHelper.launchApp(context, app) },
                                                 onLongClick = { selectedAppMenu = app }
@@ -270,13 +266,13 @@ fun MirageHomeScreen(
                                     columns = GridCells.Fixed(4),
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 18.dp),
+                                        .padding(horizontal = 20.dp),
                                     contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     items(page1Apps, key = { it.packageName }) { app ->
-                                        IosAppIconTile(
+                                        Ios17AppIconTile(
                                             app = app,
                                             onClick = { LauncherSystemHelper.launchApp(context, app) },
                                             onLongClick = { selectedAppMenu = app }
@@ -286,14 +282,13 @@ fun MirageHomeScreen(
                             }
 
                             else -> {
-                                // Page 2: iOS App Library
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 18.dp),
+                                        .padding(horizontal = 20.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    IosLiquidGlassCard(
+                                    IosGlassSurface(
                                         cornerRadius = 20.dp,
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -302,7 +297,7 @@ fun MirageHomeScreen(
                                             if (searchQuery.isEmpty()) {
                                                 Text(
                                                     text = "App Library (${allApps.size} apps)",
-                                                    color = Color.White.copy(alpha = 0.68f),
+                                                    color = Color.White.copy(alpha = 0.70f),
                                                     fontSize = 15.sp
                                                 )
                                             }
@@ -310,11 +305,8 @@ fun MirageHomeScreen(
                                                 value = searchQuery,
                                                 onValueChange = { searchQuery = it },
                                                 singleLine = true,
-                                                textStyle = TextStyle(
-                                                    color = Color.White,
-                                                    fontSize = 15.sp
-                                                ),
-                                                cursorBrush = SolidColor(IosBlue),
+                                                textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                                                cursorBrush = SolidColor(IosBlueColor),
                                                 modifier = Modifier.fillMaxWidth()
                                             )
                                         }
@@ -324,11 +316,11 @@ fun MirageHomeScreen(
                                         columns = GridCells.Fixed(4),
                                         modifier = Modifier.weight(1f),
                                         contentPadding = PaddingValues(bottom = 12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
                                         items(filteredApps, key = { it.packageName }) { app ->
-                                            IosAppIconTile(
+                                            Ios17AppIconTile(
                                                 app = app,
                                                 onClick = { LauncherSystemHelper.launchApp(context, app) },
                                                 onLongClick = { selectedAppMenu = app }
@@ -342,15 +334,26 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // Authentic iPhone Centered Search Pill + Page Dots
+                    // iPhone Centered Search Pill + Page Dots
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        IosGlassPillButton(
-                            text = "Search",
-                            onClick = { spotlightOpen = true }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.42f), CircleShape)
+                                .clickable { spotlightOpen = true }
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Search",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             repeat(3) { idx ->
                                 Box(
@@ -359,7 +362,7 @@ fun MirageHomeScreen(
                                         .clip(CircleShape)
                                         .background(
                                             if (pagerState.currentPage == idx) Color.White
-                                            else Color.White.copy(alpha = 0.35f)
+                                            else Color.White.copy(alpha = 0.36f)
                                         )
                                 )
                             }
@@ -368,8 +371,8 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Authentic Floating iOS 26 Liquid Glass Dock (4 Full Squircle Icons)
-                    IosLiquidGlassDock(
+                    // Floating iPhone 17 Pro Max Liquid Glass Dock (4 x 62dp Squircle Icons)
+                    Ios17FloatingDock(
                         dockApps = dockApps,
                         onLaunch = { app -> LauncherSystemHelper.launchApp(context, app) },
                         onLongClick = { app -> selectedAppMenu = app },
@@ -381,10 +384,10 @@ fun MirageHomeScreen(
                     // iOS Home Indicator Bar
                     Box(
                         modifier = Modifier
-                            .width(134.dp)
+                            .width(138.dp)
                             .height(5.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.85f))
+                            .background(Color.White.copy(alpha = 0.88f))
                     )
                     Spacer(Modifier.height(4.dp))
                 }
@@ -395,7 +398,7 @@ fun MirageHomeScreen(
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
                     exit = fadeOut() + scaleOut(targetScale = 0.96f)
                 ) {
-                    IosSpotlightOverlay(
+                    Ios17SpotlightOverlay(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         apps = filteredApps,
@@ -412,13 +415,13 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // iOS 26 Liquid Glass Control Center Overlay
+                // Authentic iPhone 17 Pro Max Control Center Overlay
                 AnimatedVisibility(
                     visible = controlCenterOpen,
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
-                    IosControlCenterOverlay(
+                    IPhone17ControlCenterOverlay(
                         batteryPct = batteryPct,
                         activeTheme = themeState.activeTheme,
                         themes = themeState.themes,
@@ -443,8 +446,9 @@ fun MirageHomeScreen(
             }
         }
 
-        // Long-press iOS Context Menu (Pin to Home / Pin to Dock / App Info)
+        // Long-press iOS Context Menu
         selectedAppMenu?.let { app ->
+            val displayName = IosIconPackMapper.resolveDisplayName(app)
             val isPinned = app.packageName in pinnedPackages
             val isInDock = app.packageName in customDockPackages
             AlertDialog(
@@ -452,7 +456,7 @@ fun MirageHomeScreen(
                 containerColor = tokens.opaqueFallbackSurface,
                 titleContentColor = Color.White,
                 textContentColor = Color.White.copy(alpha = 0.72f),
-                title = { Text(app.label, fontWeight = FontWeight.Bold) },
+                title = { Text(displayName, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(app.packageName, fontSize = 12.sp)
@@ -465,7 +469,7 @@ fun MirageHomeScreen(
                         ) {
                             Text(
                                 text = if (isPinned) "Remove from Top of Home" else "Pin to Home Page 1",
-                                color = IosBlue,
+                                color = IosBlueColor,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -502,287 +506,77 @@ fun MirageHomeScreen(
 }
 
 @Composable
-private fun IosLiquidGlassCard(
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 26.dp,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val tokens = MirageTheme.tokens
-    val shape = RoundedCornerShape(cornerRadius)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.20f),
-                        tokens.surface.copy(alpha = 0.42f),
-                        Color.Black.copy(alpha = 0.28f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.56f),
-                        Color.White.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = 0.26f)
-                    )
-                ),
-                shape = shape
-            )
-            .padding(contentPadding),
-        content = content
-    )
-}
-
-@Composable
-private fun DynamicIslandCapsule(
-    expanded: Boolean,
+private fun IosWeatherClockWidget(
     timeText: String,
-    batteryPct: Int,
-    activeTheme: ThemeDefinition,
-    themes: List<ThemeDefinition>,
-    onToggleExpand: () -> Unit,
-    onSelectThemeQuick: (String) -> Unit,
-    onOpenControlCenter: () -> Unit,
-    onOpenThemeStudio: () -> Unit
-) {
-    val tokens = MirageTheme.tokens
-    val width by animateDpAsState(
-        targetValue = if (expanded) 342.dp else 132.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "islandWidth"
-    )
-    val corner by animateDpAsState(
-        targetValue = if (expanded) 32.dp else 20.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "islandCorner"
-    )
-
-    Column(
-        modifier = Modifier
-            .width(width)
-            .clip(RoundedCornerShape(corner))
-            .background(Color.Black.copy(alpha = 0.94f))
-            .border(
-                width = 0.8.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
-                shape = RoundedCornerShape(corner)
-            )
-            .clickable { onToggleExpand() }
-            .padding(horizontal = 14.dp, vertical = if (expanded) 14.dp else 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (!expanded) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(tokens.accentPrimary, tokens.accentSecondary))
-                        )
-                )
-                Text(
-                    text = timeText,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = if (batteryPct >= 0) "$batteryPct%" else "iOS",
-                    color = IosGreen,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(listOf(tokens.accentPrimary, tokens.accentSecondary))
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("M", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "MIRAGE Liquid Glass",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${activeTheme.name} · ${if (batteryPct >= 0) "$batteryPct%" else "Ready"}",
-                            color = Color.White.copy(alpha = 0.65f),
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-                Text(
-                    text = timeText,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Quick 1-Tap Theme Switcher Row inside Dynamic Island
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                themes.forEach { preset ->
-                    val isActive = preset.id == activeTheme.id
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (isActive) tokens.accentPrimary.copy(alpha = 0.35f)
-                                else Color.White.copy(alpha = 0.10f)
-                            )
-                            .border(
-                                1.dp,
-                                if (isActive) tokens.accentPrimary else Color.White.copy(alpha = 0.15f),
-                                RoundedCornerShape(14.dp)
-                            )
-                            .clickable { onSelectThemeQuick(preset.id) }
-                            .padding(vertical = 7.dp, horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = preset.name.substringBefore(" "),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(IosBlue.copy(alpha = 0.85f))
-                        .clickable { onOpenControlCenter() }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Control Center", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .clickable { onOpenThemeStudio() }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Theme Studio", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun IosClockDateWidget(
-    dayOfWeek: String,
-    dayNumber: String,
-    monthText: String,
-    timeText: String,
+    dateShortText: String,
+    isDaytime: Boolean,
     themeName: String,
     modifier: Modifier = Modifier
 ) {
-    IosLiquidGlassCard(
-        modifier = modifier.height(158.dp),
-        cornerRadius = 28.dp,
-        contentPadding = PaddingValues(16.dp)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = dayOfWeek,
-            color = IosRed,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
-            maxLines = 1
-        )
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        IosGlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(162.dp),
+            cornerRadius = 28.dp,
+            contentPadding = PaddingValues(15.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Jakarta",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Canvas(modifier = Modifier.size(22.dp)) {
+                    if (isDaytime) {
+                        drawCircle(Color(0xFFFFD60A), radius = size.minDimension * 0.42f)
+                    } else {
+                        drawCircle(Color(0xFFE0E7FF), radius = size.minDimension * 0.40f)
+                        drawCircle(
+                            Color(0xFF1E293B),
+                            radius = size.minDimension * 0.34f,
+                            center = Offset(size.width * 0.68f, size.height * 0.36f)
+                        )
+                    }
+                }
+            }
             Text(
-                text = dayNumber,
+                text = timeText,
                 color = Color.White,
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Light,
-                lineHeight = 38.sp
+                letterSpacing = (-1.0).sp
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = dateShortText,
+                color = Color.White.copy(alpha = 0.90f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = monthText,
-                color = Color.White.copy(alpha = 0.78f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(bottom = 5.dp)
+                text = if (isDaytime) "Clear · $themeName" else "Night · $themeName",
+                color = Color.White.copy(alpha = 0.68f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = timeText,
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.6).sp
-        )
-        Text(
-            text = themeName,
-            color = Color.White.copy(alpha = 0.68f),
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Spacer(Modifier.height(5.dp))
+        IosIconLabel("Weather")
     }
 }
 
 @Composable
-private fun IosBatteryControlWidget(
+private fun IosFourRingBatteriesWidget(
     batteryPct: Int,
     onOpenControlCenter: () -> Unit,
     onOpenThemeStudio: () -> Unit,
@@ -790,108 +584,118 @@ private fun IosBatteryControlWidget(
 ) {
     val safePct = batteryPct.coerceIn(0, 100)
     val ringColor = when {
-        safePct <= 20 -> IosRed
-        safePct <= 40 -> IosOrange
-        else -> IosGreen
+        safePct <= 20 -> IosRedColor
+        safePct <= 35 -> IosOrangeColor
+        else -> IosGreenColor
     }
-    val deviceName = remember { Build.MODEL?.take(14) ?: "Android" }
 
-    IosLiquidGlassCard(
-        modifier = modifier
-            .height(158.dp)
-            .clickable { onOpenControlCenter() },
-        cornerRadius = 28.dp,
-        contentPadding = PaddingValues(15.dp)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        IosGlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(162.dp)
+                .clickable { onOpenControlCenter() },
+            cornerRadius = 28.dp,
+            contentPadding = PaddingValues(14.dp)
         ) {
-            // Circular iOS Battery Ring Gauge
-            Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.16f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = stroke
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    BatteryRingSlot(
+                        progress = safePct / 100f,
+                        ringColor = ringColor,
+                        centerText = if (batteryPct >= 0) "$safePct%" else "--",
+                        onClick = onOpenControlCenter
                     )
-                    drawArc(
-                        color = ringColor,
-                        startAngle = -90f,
-                        sweepAngle = (safePct / 100f) * 360f,
-                        useCenter = false,
-                        style = stroke
+                    BatteryRingSlot(
+                        progress = 1f,
+                        ringColor = IosBlueColor,
+                        centerText = "iOS",
+                        onClick = onOpenThemeStudio
                     )
                 }
-                Text(
-                    text = if (batteryPct >= 0) "$safePct%" else "--",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "BATTERIES",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    text = deviceName,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    BatteryRingSlot(
+                        progress = 0.78f,
+                        ringColor = Color.White.copy(alpha = 0.55f),
+                        centerText = "CC",
+                        onClick = onOpenControlCenter
+                    )
+                    BatteryRingSlot(
+                        progress = 0.90f,
+                        ringColor = Color(0xFFAF52DE),
+                        centerText = "UI",
+                        onClick = onOpenThemeStudio
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(5.dp))
+        IosIconLabel("Batteries")
+    }
+}
 
-        Spacer(Modifier.weight(1f))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .clickable { onOpenControlCenter() }
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Control", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(IosBlue.copy(alpha = 0.8f))
-                    .clickable { onOpenThemeStudio() }
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Themes", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
+@Composable
+private fun BatteryRingSlot(
+    progress: Float,
+    ringColor: Color,
+    centerText: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(58.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+            val stroke = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(
+                color = Color.White.copy(alpha = 0.16f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = stroke
+            )
+            drawArc(
+                color = ringColor,
+                startAngle = -90f,
+                sweepAngle = (progress.coerceIn(0f, 1f)) * 360f,
+                useCenter = false,
+                style = stroke
+            )
         }
+        Text(
+            text = centerText,
+            color = Color.White,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun IosAppIconTile(
+private fun Ios17AppIconTile(
     app: LaunchableApp,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val squircle = RoundedCornerShape(16.dp)
+    val displayName = remember(app.packageName, app.label) {
+        IosIconPackMapper.resolveDisplayName(app)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -901,69 +705,99 @@ private fun IosAppIconTile(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .clip(squircle)
-                .background(Color.White.copy(alpha = 0.14f))
-                .border(
-                    width = 0.85.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.60f),
-                            Color.White.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.25f)
-                        )
-                    ),
-                    shape = squircle
-                )
-        ) {
+        Ios17SquircleIcon(app = app, sizeDp = 62)
+        Spacer(Modifier.height(5.dp))
+        IosIconLabel(displayName)
+    }
+}
+
+@Composable
+private fun Ios17SquircleIcon(
+    app: LaunchableApp,
+    sizeDp: Int
+) {
+    val squircle = RoundedCornerShape(16.dp)
+    val mappedKind = remember(app.packageName, app.label) {
+        IosIconPackMapper.matchKind(app.packageName, app.label)
+    }
+
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(squircle)
+            .background(Color.White.copy(alpha = 0.12f))
+    ) {
+        if (mappedKind != null) {
+            IosVectorAppIcon(kind = mappedKind, modifier = Modifier.fillMaxSize())
+        } else {
             Image(
                 bitmap = app.icon,
                 contentDescription = app.label,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(scaleX = 1.18f, scaleY = 1.18f)
             )
         }
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = app.label,
-            color = Color.White,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            style = TextStyle(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.65f),
-                    offset = Offset(0f, 1.5f),
-                    blurRadius = 4f
+
+        // iOS 26 Liquid Glass Specular Rim Overlay
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(
+                    width = 0.9.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.62f),
+                            Color.White.copy(alpha = 0.10f),
+                            Color.White.copy(alpha = 0.26f)
+                        )
+                    ),
+                    shape = squircle
                 )
-            )
         )
     }
 }
 
+@Composable
+private fun IosIconLabel(text: String) {
+    Text(
+        text = text,
+        color = Color.White,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        style = TextStyle(
+            shadow = Shadow(
+                color = Color.Black.copy(alpha = 0.72f),
+                offset = Offset(0f, 1.5f),
+                blurRadius = 4f
+            )
+        )
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun IosLiquidGlassDock(
+private fun Ios17FloatingDock(
     dockApps: List<LaunchableApp>,
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dockShape = RoundedCornerShape(32.dp)
-    val iconShape = RoundedCornerShape(16.dp)
+    val dockShape = RoundedCornerShape(34.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(92.dp)
             .clip(dockShape)
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.12f)
+                        Color.White.copy(alpha = 0.25f),
+                        Color.White.copy(alpha = 0.13f)
                     )
                 )
             )
@@ -971,68 +805,32 @@ private fun IosLiquidGlassDock(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.58f),
+                        Color.White.copy(alpha = 0.62f),
                         Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.30f)
+                        Color.White.copy(alpha = 0.32f)
                     )
                 ),
                 shape = dockShape
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         dockApps.forEach { app ->
             Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(iconShape)
-                    .border(
-                        width = 0.8.dp,
-                        color = Color.White.copy(alpha = 0.42f),
-                        shape = iconShape
-                    )
-                    .combinedClickable(
-                        onClick = { onLaunch(app) },
-                        onLongClick = { onLongClick(app) }
-                    )
-            ) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                modifier = Modifier.combinedClickable(
+                    onClick = { onLaunch(app) },
+                    onLongClick = { onLongClick(app) }
                 )
+            ) {
+                Ios17SquircleIcon(app = app, sizeDp = 62)
             }
         }
     }
 }
 
 @Composable
-private fun IosGlassPillButton(
-    text: String,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.18f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.38f), CircleShape)
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun IosSpotlightOverlay(
+private fun Ios17SpotlightOverlay(
     query: String,
     onQueryChange: (String) -> Unit,
     apps: List<LaunchableApp>,
@@ -1043,10 +841,9 @@ private fun IosSpotlightOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE6050812))
-            .statusBarsPadding()
+            .background(Color(0xEA050812))
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
@@ -1054,33 +851,33 @@ private fun IosSpotlightOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            IosLiquidGlassCard(
+            IosGlassSurface(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 20.dp,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
-                        Text("Search apps...", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
+                        Text("Search", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         singleLine = true,
                         textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                        cursorBrush = SolidColor(IosBlue),
+                        cursorBrush = SolidColor(IosBlueColor),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
             TextButton(onClick = onClose) {
-                Text("Cancel", color = IosBlue, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Cancel", color = IosBlueColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
         Text(
-            text = if (query.isBlank()) "SIRI SUGGESTIONS & APPS" else "RESULTS (${apps.size})",
-            color = Color.White.copy(alpha = 0.6f),
+            text = if (query.isBlank()) "SIRI SUGGESTIONS" else "APPLICATIONS (${apps.size})",
+            color = Color.White.copy(alpha = 0.62f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp
@@ -1089,185 +886,16 @@ private fun IosSpotlightOverlay(
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(apps, key = { it.packageName }) { app ->
-                IosAppIconTile(
+                Ios17AppIconTile(
                     app = app,
                     onClick = { onLaunch(app) },
                     onLongClick = { onLongClick(app) }
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun IosControlCenterOverlay(
-    batteryPct: Int,
-    activeTheme: ThemeDefinition,
-    themes: List<ThemeDefinition>,
-    onSelectTheme: (String) -> Unit,
-    onOpenWifi: () -> Unit,
-    onOpenBluetooth: () -> Unit,
-    onOpenDisplay: () -> Unit,
-    onOpenSound: () -> Unit,
-    onOpenThemeStudio: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onClose: () -> Unit
-) {
-    val tokens = MirageTheme.tokens
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xEB040711))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Control Center",
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-            IosGlassPillButton(text = "Done", onClick = onClose)
-        }
-
-        // Connectivity 2x2 iOS Liquid Glass Grid
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            IosLiquidGlassCard(
-                modifier = Modifier.weight(1f),
-                cornerRadius = 26.dp,
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Text("CONNECTIVITY", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ControlTileButton("Wi-Fi", IosBlue, onOpenWifi, Modifier.weight(1f))
-                    ControlTileButton("BT", IosBlue, onOpenBluetooth, Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ControlTileButton("Display", Color.White.copy(alpha = 0.22f), onOpenDisplay, Modifier.weight(1f))
-                    ControlTileButton("Sound", Color.White.copy(alpha = 0.22f), onOpenSound, Modifier.weight(1f))
-                }
-            }
-
-            IosLiquidGlassCard(
-                modifier = Modifier.weight(1f),
-                cornerRadius = 26.dp,
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Text("DEVICE STATUS", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (batteryPct >= 0) "$batteryPct%" else "Ready",
-                    color = IosGreen,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = Build.MODEL ?: "Android",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                ControlTileButton("Phone Settings", Color.White.copy(alpha = 0.18f), onOpenSettings, Modifier.fillMaxWidth())
-            }
-        }
-
-        // Instant Liquid Glass Theme Switcher Module
-        IosLiquidGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 28.dp,
-            contentPadding = PaddingValues(16.dp)
-        ) {
-            Text(
-                text = "LIQUID GLASS ATMOSPHERE",
-                color = Color.White.copy(alpha = 0.68f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                themes.forEach { preset ->
-                    val isActive = preset.id == activeTheme.id
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isActive) tokens.accentPrimary.copy(alpha = 0.38f)
-                                else Color.White.copy(alpha = 0.12f)
-                            )
-                            .border(
-                                1.dp,
-                                if (isActive) Color.White.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.16f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .clickable { onSelectTheme(preset.id) }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = preset.name,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            ControlTileButton(
-                label = "Open MIRAGE Theme Studio",
-                bgColor = IosBlue,
-                onClick = onOpenThemeStudio,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun ControlTileButton(
-    label: String,
-    bgColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
     }
 }
