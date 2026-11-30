@@ -38,17 +38,17 @@ jobs:
       - name: Prepare versioned APK & checksum
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-0.3.0-debug.apk
-          ls -lh dist/mirage-ui-0.3.0-debug.apk
-          sha256sum dist/mirage-ui-0.3.0-debug.apk | tee dist/mirage-ui-0.3.0-debug.apk.sha256
+          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-0.4.0-debug.apk
+          ls -lh dist/mirage-ui-0.4.0-debug.apk
+          sha256sum dist/mirage-ui-0.4.0-debug.apk | tee dist/mirage-ui-0.4.0-debug.apk.sha256
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mirage-ui-debug-apk
           path: |
-            dist/mirage-ui-0.3.0-debug.apk
-            dist/mirage-ui-0.3.0-debug.apk.sha256
+            dist/mirage-ui-0.4.0-debug.apk
+            dist/mirage-ui-0.4.0-debug.apk.sha256
           if-no-files-found: error
 
       - name: Upload unit test report
@@ -62,17 +62,17 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.0-debug
-          name: MIRAGE UI v0.3.0 Debug (Theme Engine Foundation)
+          tag_name: v0.4.0-debug
+          name: MIRAGE UI v0.4.0 Debug (Theme Engine + Home Launcher)
           prerelease: true
           make_latest: "true"
           body: |
-            Installable debug build of **MIRAGE UI Theme Engine v0.3.0**.
+            Installable debug build of **MIRAGE UI v0.4.0** (Theme Engine + Non-Root Phone Home Launcher Mode).
 
             - Package ID: `com.mirageui.app.debug`
             - Target validation: Android 14+ (minSdk 29, non-root)
             - Built-in Liquid Glass presets: `liquid-glass`, `obsidian-cyan`, `violet-pulse`
-            - Tap `mirage-ui-0.3.0-debug.apk` below to download and install directly on Android.
+            - Tap `mirage-ui-0.4.0-debug.apk` below to download and install directly on Android.
           files: |
-            dist/mirage-ui-0.3.0-debug.apk
-            dist/mirage-ui-0.3.0-debug.apk.sha256
+            dist/mirage-ui-0.4.0-debug.apk
+            dist/mirage-ui-0.4.0-debug.apk.sha256
