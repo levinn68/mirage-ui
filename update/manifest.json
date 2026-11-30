@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "id": "com.mirageui.app",
+    "name": "MIRAGE UI",
+    "versionName": "0.1.0",
+    "versionCode": 1,
+    "minimumSupportedVersionCode": 1,
+    "releaseChannel": "stable",
+    "releaseNotes": "Initial project scaffold.",
+    "downloadUrl": null,
+    "sha256": null,
+    "publishedAt": null
+  },
+  "themes": {
+    "catalogVersion": "0.1.0",
+    "catalogUrl": "https://raw.githubusercontent.com/levinn68/mirage-ui/main/themes/catalog.json"
+  }
+}
