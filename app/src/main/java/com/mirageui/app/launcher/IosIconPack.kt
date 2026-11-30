@@ -59,25 +59,25 @@ object IosIconPackMapper {
 
     fun matchKind(packageName: String, label: String): IosAppIconKind? {
         val pkg = packageName.lowercase()
-        val lbl = label.lowercase()
+        val lbl = label.lowercase().trim()
 
         return when {
             pkg.startsWith("com.mirageui.app") -> IosAppIconKind.MIRAGE
             pkg == "com.android.vending" -> IosAppIconKind.APP_STORE
-            pkg == "com.android.settings" || lbl == "settings" || lbl == "setelan" -> IosAppIconKind.SETTINGS
-            pkg.contains("dialer") || pkg == "com.android.phone" || lbl == "phone" || lbl == "telepon" -> IosAppIconKind.PHONE
-            pkg.contains("messaging") || pkg.contains("mms") || lbl == "messages" || lbl == "pesan" -> IosAppIconKind.MESSAGES
-            pkg == "com.android.chrome" || pkg.contains("browser") -> IosAppIconKind.SAFARI
-            pkg.contains("camera") || lbl == "camera" || lbl == "kamera" -> IosAppIconKind.CAMERA
-            pkg == "com.google.android.apps.photos" || pkg.contains("gallery") || lbl == "photos" || lbl == "galeri" -> IosAppIconKind.PHOTOS
-            pkg.contains("deskclock") || pkg.contains(".clock") || lbl == "clock" || lbl == "jam" -> IosAppIconKind.CLOCK
-            pkg.contains("calendar") || lbl == "calendar" || lbl == "kalender" -> IosAppIconKind.CALENDAR
-            pkg.contains("calculator") || lbl == "calculator" || lbl == "kalkulator" -> IosAppIconKind.CALCULATOR
-            pkg == "com.google.android.keep" || pkg.contains("notes") || lbl == "notes" || lbl == "catatan" -> IosAppIconKind.NOTES
-            pkg.contains("documentsui") || pkg.contains("filemanager") || pkg == "com.google.android.apps.nbu.files" || lbl == "files" -> IosAppIconKind.FILES
-            pkg == "com.google.android.gm" || pkg.contains("email") || lbl == "gmail" -> IosAppIconKind.MAIL
-            pkg == "com.google.android.apps.maps" || lbl == "maps" -> IosAppIconKind.MAPS
-            pkg.contains("contacts") || lbl == "contacts" || lbl == "kontak" -> IosAppIconKind.CONTACTS
+            pkg == "com.android.settings" -> IosAppIconKind.SETTINGS
+            pkg == "com.google.android.dialer" || pkg == "com.android.dialer" || pkg == "com.android.phone" || pkg == "com.asus.contacts" && (lbl == "phone" || lbl == "telepon") -> IosAppIconKind.PHONE
+            pkg == "com.google.android.apps.messaging" || pkg == "com.android.mms" || pkg == "com.asus.message" -> IosAppIconKind.MESSAGES
+            pkg == "com.android.chrome" -> IosAppIconKind.SAFARI
+            pkg == "com.asus.camera" || pkg == "com.android.camera" || pkg == "com.android.camera2" || pkg == "com.google.android.GoogleCamera".lowercase() -> IosAppIconKind.CAMERA
+            pkg == "com.google.android.apps.photos" || pkg == "com.asus.gallery" || pkg == "com.android.gallery3d" -> IosAppIconKind.PHOTOS
+            pkg == "com.google.android.deskclock" || pkg == "com.android.deskclock" || pkg == "com.asus.deskclock" -> IosAppIconKind.CLOCK
+            pkg == "com.google.android.calendar" || pkg == "com.android.calendar" || pkg == "com.asus.calendar" -> IosAppIconKind.CALENDAR
+            pkg == "com.google.android.calculator" || pkg == "com.android.calculator2" || pkg == "com.asus.calculator" -> IosAppIconKind.CALCULATOR
+            pkg == "com.google.android.keep" || pkg == "com.asus.supernote" -> IosAppIconKind.NOTES
+            pkg == "com.google.android.documentsui" || pkg == "com.android.documentsui" || pkg == "com.google.android.apps.nbu.files" || pkg == "com.asus.filemanager" -> IosAppIconKind.FILES
+            pkg == "com.google.android.gm" -> IosAppIconKind.MAIL
+            pkg == "com.google.android.apps.maps" -> IosAppIconKind.MAPS
+            pkg == "com.google.android.contacts" || pkg == "com.android.contacts" || (pkg == "com.asus.contacts" && lbl != "phone" && lbl != "telepon") -> IosAppIconKind.CONTACTS
             else -> null
         }
     }
@@ -90,6 +90,7 @@ object IosIconPackMapper {
 @Composable
 fun IosVectorAppIcon(
     kind: IosAppIconKind,
+    nowMillis: Long,
     modifier: Modifier = Modifier
 ) {
     when (kind) {
@@ -99,8 +100,8 @@ fun IosVectorAppIcon(
         IosAppIconKind.CAMERA -> CameraIcon(modifier)
         IosAppIconKind.PHOTOS -> PhotosIcon(modifier)
         IosAppIconKind.SETTINGS -> SettingsIcon(modifier)
-        IosAppIconKind.CLOCK -> ClockIcon(modifier)
-        IosAppIconKind.CALENDAR -> CalendarIcon(modifier)
+        IosAppIconKind.CLOCK -> ClockIcon(nowMillis, modifier)
+        IosAppIconKind.CALENDAR -> CalendarIcon(nowMillis, modifier)
         IosAppIconKind.CALCULATOR -> CalculatorIcon(modifier)
         IosAppIconKind.NOTES -> NotesIcon(modifier)
         IosAppIconKind.APP_STORE -> AppStoreIcon(modifier)
@@ -175,7 +176,6 @@ private fun SafariIcon(modifier: Modifier) {
             radius = r,
             center = c
         )
-        // Compass ticks
         for (i in 0 until 24) {
             val angle = i * (2.0 * PI / 24.0)
             val inner = if (i % 3 == 0) r * 0.74f else r * 0.84f
@@ -187,7 +187,6 @@ private fun SafariIcon(modifier: Modifier) {
                 strokeWidth = 1.5f
             )
         }
-        // Red top-right needle
         val redNeedle = Path().apply {
             moveTo(c.x + r * 0.52f, c.y - r * 0.52f)
             lineTo(c.x + r * 0.14f, c.y + r * 0.14f)
@@ -195,7 +194,6 @@ private fun SafariIcon(modifier: Modifier) {
             close()
         }
         drawPath(redNeedle, Color(0xFFFF3B30))
-        // White bottom-left needle
         val whiteNeedle = Path().apply {
             moveTo(c.x - r * 0.52f, c.y + r * 0.52f)
             lineTo(c.x + r * 0.14f, c.y + r * 0.14f)
@@ -283,10 +281,11 @@ private fun SettingsIcon(modifier: Modifier) {
 }
 
 @Composable
-private fun ClockIcon(modifier: Modifier) {
-    val cal = remember { Calendar.getInstance() }
-    val hour = cal.get(Calendar.HOUR)
-    val minute = cal.get(Calendar.MINUTE)
+private fun ClockIcon(nowMillis: Long, modifier: Modifier) {
+    val (hour, minute, second) = remember(nowMillis) {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        Triple(cal.get(Calendar.HOUR), cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND))
+    }
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -297,6 +296,7 @@ private fun ClockIcon(modifier: Modifier) {
         drawCircle(color = Color.White, radius = r, center = c)
         val hourAngle = ((hour + minute / 60.0) * 30.0 - 90.0) * PI / 180.0
         val minAngle = (minute * 6.0 - 90.0) * PI / 180.0
+        val secAngle = (second * 6.0 - 90.0) * PI / 180.0
         drawLine(
             color = Color.Black,
             start = c,
@@ -314,7 +314,7 @@ private fun ClockIcon(modifier: Modifier) {
         drawLine(
             color = Color(0xFFFF9500),
             start = c,
-            end = Offset(c.x + r * 0.65f, c.y + r * 0.35f),
+            end = Offset(c.x + (cos(secAngle) * r * 0.80f).toFloat(), c.y + (sin(secAngle) * r * 0.80f).toFloat()),
             strokeWidth = 2f,
             cap = StrokeCap.Round
         )
@@ -323,10 +323,10 @@ private fun ClockIcon(modifier: Modifier) {
 }
 
 @Composable
-private fun CalendarIcon(modifier: Modifier) {
-    val now = remember { Date() }
-    val dayShort = remember(now) { SimpleDateFormat("EEE", Locale.getDefault()).format(now).uppercase() }
-    val dayNum = remember(now) { SimpleDateFormat("d", Locale.getDefault()).format(now) }
+private fun CalendarIcon(nowMillis: Long, modifier: Modifier) {
+    val date = remember(nowMillis) { Date(nowMillis) }
+    val dayShort = remember(date) { SimpleDateFormat("EEE", Locale.getDefault()).format(date).uppercase() }
+    val dayNum = remember(date) { SimpleDateFormat("d", Locale.getDefault()).format(date) }
     Column(
         modifier = modifier
             .fillMaxSize()

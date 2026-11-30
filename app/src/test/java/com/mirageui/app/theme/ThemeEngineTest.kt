@@ -1,5 +1,7 @@
 package com.mirageui.app.theme
 
+import com.mirageui.app.launcher.IosAppIconKind
+import com.mirageui.app.launcher.IosIconPackMapper
 import com.mirageui.app.theme.catalog.BuiltInPresets
 import com.mirageui.app.theme.catalog.BuiltInThemeCatalog
 import com.mirageui.app.theme.data.ThemeRepository
@@ -110,13 +112,11 @@ class ThemeEngineTest {
         assertEquals("obsidian-cyan", repo.stored?.activeThemeId)
         assertEquals(ThemeSchemaVersion.CURRENT, repo.stored?.themeSchemaVersion)
 
-        // Simulate cold restart with a fresh ThemeManager backed by the same storage.
         val relaunchedManager = ThemeManager(catalog, repo, InMemoryThemeDiagnosticsLogger())
         val restore = relaunchedManager.restoreActiveTheme()
         assertTrue(restore is RestoreOutcome.Restored)
         assertEquals("obsidian-cyan", relaunchedManager.getActiveTheme().id)
 
-        // Apply Violet Pulse.
         val applyViolet = relaunchedManager.applyTheme("violet-pulse")
         assertTrue(applyViolet is ApplyOutcome.Success)
         assertEquals("violet-pulse", relaunchedManager.getActiveTheme().id)
@@ -230,5 +230,15 @@ class ThemeEngineTest {
         assertTrue(outcome is ApplyOutcome.Success)
         assertTrue((outcome as ApplyOutcome.Success).idempotent)
         assertEquals("liquid-glass", manager.getActiveTheme().id)
+    }
+
+    @Test
+    fun iosIconPackMapperMapsSystemAppsAccuratelyWithoutFalsePositives() {
+        assertEquals(IosAppIconKind.APP_STORE, IosIconPackMapper.matchKind("com.android.vending", "Play Store"))
+        assertEquals(IosAppIconKind.SAFARI, IosIconPackMapper.matchKind("com.android.chrome", "Chrome"))
+        assertEquals(IosAppIconKind.SETTINGS, IosIconPackMapper.matchKind("com.android.settings", "Setelan"))
+        assertEquals(IosAppIconKind.MIRAGE, IosIconPackMapper.matchKind("com.mirageui.app.debug", "MIRAGE UI"))
+        assertNull(IosIconPackMapper.matchKind("com.whatsapp", "WhatsApp"))
+        assertNull(IosIconPackMapper.matchKind("com.random.camerafilter", "Beauty Filter"))
     }
 }
