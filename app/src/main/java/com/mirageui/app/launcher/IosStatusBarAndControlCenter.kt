@@ -100,9 +100,6 @@ fun IosGlassSurface(
     )
 }
 
-/**
- * Authentic iPhone 17 Pro Max top bar with safe cutout handling + swipe-down trigger for Control Center.
- */
 @Composable
 fun IPhone17StatusBarWithIsland(
     timeText: String,
@@ -168,7 +165,6 @@ fun IPhone17StatusBarWithIsland(
                 ) {
                     IosStatusGlyphs(batteryPct = telemetry.batteryPct, isCharging = telemetry.isCharging)
                     Spacer(Modifier.height(3.dp))
-                    // Subtle iPhone Control Center grabber line under top-right icons
                     Box(
                         modifier = Modifier
                             .width(34.dp)
@@ -473,10 +469,6 @@ private fun IosStatusGlyphs(batteryPct: Int, isCharging: Boolean) {
     }
 }
 
-/**
- * Interactive iPhone 17 Pro Max (iOS 26 Liquid Glass) Control Center with real Flashlight,
- * native Connectivity Panel, live Brightness & Volume sliders, and Quick Tools.
- */
 @Composable
 fun IPhone17ControlCenterOverlay(
     telemetry: DeviceTelemetry,
@@ -536,7 +528,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 1: 2x2 Connectivity Cluster + Device/Engine Card
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -556,15 +547,15 @@ fun IPhone17ControlCenterOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CircularControlButton("Air", Color.White.copy(alpha = 0.20f), onOpenAirplane)
-                        CircularControlButton("5G", IosGreenColor, onOpenInternet)
+                        CircularControlButton(label = "Air", bgColor = Color.White.copy(alpha = 0.20f), onClick = onOpenAirplane)
+                        CircularControlButton(label = "5G", bgColor = IosGreenColor, onClick = onOpenInternet)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CircularControlButton("Wi-Fi", IosBlueColor, onOpenInternet)
-                        CircularControlButton("BT", IosBlueColor, onOpenBluetooth)
+                        CircularControlButton(label = "Wi-Fi", bgColor = IosBlueColor, onClick = onOpenInternet)
+                        CircularControlButton(label = "BT", bgColor = IosBlueColor, onClick = onOpenBluetooth)
                     }
                 }
             }
@@ -611,7 +602,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 2: Quick Tiles + Interactive Vertical Brightness & Volume Glass Sliders
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -689,7 +679,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 3: Authentic iOS Bottom Quick Tools (Real Flashlight, Clock, Calculator, Camera)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -700,18 +689,17 @@ fun IPhone17ControlCenterOverlay(
                 textColor = if (flashlightOn) Color(0xFF111827) else Color.White,
                 onClick = onToggleFlashlight
             )
-            CircularControlButton("Clock", Color.White.copy(alpha = 0.18f)) {
+            CircularControlButton(label = "Clock", bgColor = Color.White.copy(alpha = 0.18f)) {
                 onLaunchQuickTool(IosAppIconKind.CLOCK)
             }
-            CircularControlButton("Calc", Color.White.copy(alpha = 0.18f)) {
+            CircularControlButton(label = "Calc", bgColor = Color.White.copy(alpha = 0.18f)) {
                 onLaunchQuickTool(IosAppIconKind.CALCULATOR)
             }
-            CircularControlButton("Cam", Color.White.copy(alpha = 0.18f)) {
+            CircularControlButton(label = "Cam", bgColor = Color.White.copy(alpha = 0.18f)) {
                 onLaunchQuickTool(IosAppIconKind.CAMERA)
             }
         }
 
-        // Row 4: 1-Tap Liquid Glass Preset Switcher
         IosGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 28.dp,
