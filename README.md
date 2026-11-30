@@ -1,82 +1,130 @@
-<!-- MIRAGE UI README | Visual project landing page -->
+<!-- MIRAGE UI · Product landing page -->
 <div align="center">
   <img src="assets/mirage-hero.svg" alt="MIRAGE UI — Beyond One Interface" width="100%" />
+
   <br/>
-  <p><strong>Universal Android Personalization Platform</strong></p>
-  <p>One app. Multiple visual worlds. Your Android, your way.</p>
+
+  <h1>MIRAGE UI</h1>
+  <h3>One platform. Endless ways to make Android yours.</h3>
+  <p>A native Android personalization experience built around expressive themes, thoughtful layouts, and a design system that can evolve with you.</p>
+
   <p>
-    <a href="https://github.com/levinn68/mirage-ui"><img src="https://img.shields.io/badge/Repository-Public-8B9CFF?style=for-the-badge&logo=github&logoColor=white" alt="Public repository"/></a>
-    <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android"/>
-    <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin"/>
-    <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose"/>
+    <a href="https://github.com/levinn68/mirage-ui"><img src="https://img.shields.io/badge/STATUS-EARLY%20DEVELOPMENT-9B8CFF?style=for-the-badge" alt="Early development"/></a>
+    <img src="https://img.shields.io/badge/ANDROID-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 10 and newer"/>
+    <img src="https://img.shields.io/badge/KOTLIN-NATIVE-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin"/>
+    <img src="https://img.shields.io/badge/JETPACK_COMPOSE-UI-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose"/>
   </p>
+
   <p>
-    <a href="#-vision">Vision</a> ·
-    <a href="#-style-universe">Style universe</a> ·
-    <a href="#-features">Features</a> ·
-    <a href="#-architecture">Architecture</a> ·
-    <a href="#-getting-started">Getting started</a>
+    <a href="#-the-experience">Experience</a> ·
+    <a href="#-choose-your-world">Styles</a> ·
+    <a href="#-what-were-building">Features</a> ·
+    <a href="#-under-the-hood">Architecture</a> ·
+    <a href="#-run-it-locally">Build</a>
   </p>
 </div>
 
 ---
 
-## ✦ Vision
+## ✦ The experience
 
-**MIRAGE UI is built around one simple idea: Android should not have to look the same every day.**
+**Your phone is personal. Its interface should feel that way, too.**
 
-MIRAGE UI is a native Android personalization project exploring multiple interface styles through one cohesive application. Switch the visual direction, explore different design languages, and shape a home-screen experience that feels like yours.
+MIRAGE UI is an exploration of a more flexible Android experience: a home for visual styles, useful surfaces, and customization tools that work together instead of feeling like a pile of unrelated apps.
 
-The goal is not to replace Android itself. It is to create a flexible personalization layer that works with Android's documented APIs, device capabilities, and user-granted permissions.
+The idea is simple: choose a visual direction, make it yours, and keep the experience coherent across the parts MIRAGE UI can legitimately customize.
 
-## 🎨 Style universe
+<div align="center">
+  <img src="assets/device-showcase.svg" alt="Three conceptual MIRAGE UI Android screens showing Liquid Glass, Pixel-inspired, and Focus visual directions" width="100%"/>
+  <sub>Concept visuals · Illustrative direction, not screenshots of a released app.</sub>
+</div>
 
-A growing collection of visual directions, each with its own identity.
+## 🎨 Choose your world
 
-<img src="assets/style-universe.svg" alt="MIRAGE UI style universe concept board" width="100%"/>
+Different moods. Different design languages. One place to explore them.
 
-| Style family | Direction |
+| Style direction | The feel |
 |---|---|
-| Liquid Glass | Translucent layers, depth and soft reflections |
-| One UI inspired | Calm hierarchy and comfortable reach |
-| Pixel Material inspired | Expressive color and clean surfaces |
-| Nothing inspired | Monochrome, contrast and distinctive geometry |
-| HyperOS inspired | Dynamic cards and vivid visual language |
-| ColorOS inspired | Fluid gradients and polished surfaces |
-| OriginOS inspired | Information-rich widgets and layouts |
-| OxygenOS inspired | Minimal, fast and focused |
-| HarmonyOS inspired | Connected visual language |
-| ROG Gaming | High-contrast performance aesthetic |
-| Xperia inspired | Refined, understated interface |
-| Futuristic | Original MIRAGE visual experiments |
+| **Liquid Glass** | Translucent layers, soft reflections, depth and atmosphere |
+| **One UI inspired** | Calm hierarchy, generous spacing and comfortable reach |
+| **Pixel Material inspired** | Expressive color, playful shapes and clean surfaces |
+| **Nothing inspired** | Monochrome contrast, grids and distinctive geometry |
+| **HyperOS inspired** | Dynamic cards and vivid visual language |
+| **ColorOS inspired** | Fluid gradients and polished surfaces |
+| **OriginOS inspired** | Information-rich widgets and modular layouts |
+| **OxygenOS inspired** | Minimal, fast and focused |
+| **HarmonyOS inspired** | Connected visual language and cohesive surfaces |
+| **ROG Gaming** | High-contrast details and performance-inspired aesthetics |
+| **Xperia inspired** | Refined, understated interface |
+| **MIRAGE Experimental** | Original concepts that go beyond familiar styles |
 
-*These are design inspirations, not official products or affiliations. MIRAGE UI will use original assets and implementation.*
+<div align="center">
+  <img src="assets/style-universe.svg" alt="MIRAGE UI visual style universe" width="100%"/>
+</div>
 
-## ✨ Features
+<sub>Style names describe visual inspiration only. MIRAGE UI is an independent project, not affiliated with Android device manufacturers or the brands referenced.</sub>
+
+## ✨ What we're building
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>◈ Theme engine</h3>
+      <p>Centralized colors, typography, shapes, icons and design tokens for consistent visual experiences.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>▦ Custom launcher</h3>
+      <p>A personal home screen with app organization, shortcuts and flexible layout options.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>✧ Customization studio</h3>
+      <p>Explore, preview and tune a style before applying it to supported surfaces.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>▧ Wallpapers & widgets</h3>
+      <p>Visual collections and glanceable information designed to fit each style.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⌁ Compatibility center</h3>
+      <p>Understand device capabilities, permissions and feature availability before setup.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>↻ Content updates</h3>
+      <p>Keep theme packs and app releases organized with a clear update path.</p>
+    </td>
+  </tr>
+</table>
 
 <img src="assets/feature-grid.svg" alt="MIRAGE UI planned feature modules" width="100%"/>
 
-| Area | Planned capability |
+> **Development note:** MIRAGE UI is in its foundation stage. The concepts and feature areas above describe the direction of the project; they are not claims that these features are already shipped.
+
+## 🧭 Project status
+
+| Milestone | Status |
 |---|---|
-| Theme Engine | Colors, typography, icons and design tokens |
-| Launcher | Custom home screen, app grid and shortcuts |
-| Customization Studio | Preview and configure visual styles |
-| Wallpapers | Browse and apply wallpaper collections |
-| Widgets | Customizable widget experiences |
-| Compatibility Center | Detect device capabilities and explain limitations |
-| Update Engine | Separate app releases from theme-content updates |
+| Public repository and project foundation | Complete |
+| Initial Android application scaffold | Complete |
+| Style catalog and project documentation | Complete |
+| Debug-build CI workflow | Added, build result not yet verified here |
+| MIRAGE design system | Planned |
+| Main dashboard and navigation | Planned |
+| Theme preview and customization studio | Planned |
+| Launcher, wallpaper and widget experiences | Planned |
+| Multi-device compatibility testing | Planned |
 
-> **Project status:** This repository currently contains the Android foundation, project documentation, style catalog metadata and CI workflow. The feature list above is the product roadmap, not a claim that every feature is already implemented.
+## 🧩 Under the hood
 
-## 🧩 Architecture
-
-The project starts as a clean single Android application module. Feature boundaries will be extracted into independent Gradle modules as implementation grows.
+MIRAGE UI starts as a native Android application. The architecture is intentionally kept small at the foundation stage, with room to split major features into dedicated Gradle modules as the product grows.
 
 ```text
 mirage-ui/
-├── .github/
-│   └── workflows/
-│       └── android-ci.yml
+├── .github/workflows/
+│   └── android-ci.yml
 ├── app/
 │   └── src/main/
 │       ├── AndroidManifest.xml
@@ -96,93 +144,76 @@ mirage-ui/
 └── README.md
 ```
 
-### Technology
+### Built with
 
-- **Kotlin** — primary application language
-- **Jetpack Compose** — declarative native UI
+- **Kotlin** — application language
+- **Jetpack Compose** — native declarative UI
 - **Gradle Kotlin DSL** — build configuration
 - **Android SDK** — platform integration
-- **GitHub Actions** — automated debug-build workflow
+- **GitHub Actions** — automated build workflow
 
-## 📱 Getting started
+## 🚀 Run it locally
 
 ### Requirements
 
 - Android Studio with a compatible Android SDK
 - JDK 17
 - Android SDK Platform 36
-- Android 10 (API 29) or newer for the initial app baseline
+- Android 10 (API 29) or newer
 
-### Build locally
-
-Clone the repository:
+### Get the source
 
 ```bash
 git clone https://github.com/levinn68/mirage-ui.git
 cd mirage-ui
 ```
 
-Open the project in Android Studio, allow Gradle sync, then run the `app` configuration on an emulator or Android device.
+Open the project in Android Studio, let Gradle sync, then run the `app` configuration on an emulator or Android device.
 
-Build a debug APK from the command line:
+To build a debug APK:
 
 ```bash
 gradle :app:assembleDebug
 ```
 
-APK output:
+The expected output location is:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The GitHub Actions workflow also builds the debug APK for pushes and pull requests targeting `main`.
+## 🛡️ Built for real Android
 
-## 🛡️ Compatibility & privacy
+MIRAGE UI is designed around supported Android APIs and user-granted permissions. Its core experience does not require root access.
 
-MIRAGE UI is designed to work without root access for its core experience. Android and OEM restrictions still apply.
+Some system surfaces remain controlled by Android or the device manufacturer. A regular third-party app cannot freely replace the secure lock screen, notification shade, system navigation or OEM control center on every device. Where direct replacement is unavailable, MIRAGE UI will provide supported alternatives and explain the limitation clearly.
 
-Some system surfaces cannot be replaced by ordinary third-party apps. For example, the secure lock screen, notification shade, system navigation, and OEM control center remain controlled by Android or the device manufacturer. Where direct replacement is unavailable, MIRAGE UI will provide supported alternatives instead of pretending system restrictions do not exist.
+- Request permissions only when a feature needs them.
+- Keep theme content data-driven; do not execute arbitrary downloaded code.
+- Never commit signing keys, API credentials or local machine configuration.
+- Check device capabilities at runtime and test on real hardware.
 
-- Permissions are requested only when a related feature needs them.
-- Theme packages are data-driven; downloaded themes will not execute arbitrary code.
-- Signing keys, credentials and local machine configuration must never be committed.
-- Device-specific features require runtime capability checks and real-device testing.
+Read the [architecture notes](docs/ARCHITECTURE.md) and [compatibility guide](docs/COMPATIBILITY.md).
 
-Read the [Architecture](docs/ARCHITECTURE.md) and [Compatibility](docs/COMPATIBILITY.md) notes.
+## 🤝 Contribute
 
-## 🗺️ Roadmap
+Have an idea, found a bug, or want to help shape the experience?
 
-- [x] Create public GitHub repository
-- [x] Establish native Android project foundation
-- [x] Add initial visual style catalog
-- [x] Add architecture and compatibility documentation
-- [x] Add automated debug-build workflow
-- [ ] Build MIRAGE Design System
-- [ ] Implement main dashboard and navigation
-- [ ] Build theme preview and customization studio
-- [ ] Implement launcher foundation
-- [ ] Add wallpaper and widget experiences
-- [ ] Implement theme-content update flow
-- [ ] Validate on multiple Android OEM devices
-
-## 🤝 Contributing
-
-Ideas, bug reports and thoughtful contributions are welcome.
-
-1. Open an issue describing the proposal or problem.
-2. Keep changes focused and document platform limitations.
+1. Open an issue with the proposal or reproduction steps.
+2. Keep pull requests focused and explain platform-specific behavior.
 3. Include screenshots or build/test evidence for UI changes.
-4. Avoid proprietary OEM assets and unlicensed resources.
+4. Use original or properly licensed assets.
 
 ## 📄 License
 
-A license has not yet been selected. Until one is added to this repository, all rights are reserved by the copyright holder. Please do not assume the project is open for reuse or redistribution merely because the repository is public.
+No open-source license has been selected yet. Until a license is added, all rights are reserved. Public visibility does not automatically grant permission to reuse, modify or redistribute the code.
 
 ---
 
 <div align="center">
-  <strong>MIRAGE UI</strong><br/>
-  <sub>Beyond One Interface.</sub><br/><br/>
+  <h2>MIRAGE UI</h2>
+  <p><strong>Beyond One Interface.</strong></p>
   <sub>Built for Android. Designed for possibilities.</sub>
+  <br/><br/>
+  <a href="https://github.com/levinn68/mirage-ui">Explore the repository ↗</a>
 </div>
