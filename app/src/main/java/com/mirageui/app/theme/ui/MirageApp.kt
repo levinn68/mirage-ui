@@ -1,7 +1,6 @@
 package com.mirageui.app.theme.ui
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,18 +22,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mirageui.app.BuildConfig
+import com.mirageui.app.launcher.Ios17LiquidWallpaper
 import com.mirageui.app.launcher.LauncherSystemHelper
 import com.mirageui.app.launcher.MirageHomeActivity
 import com.mirageui.app.theme.catalog.BuiltInPresets
@@ -64,29 +67,20 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
             modifier = Modifier.fillMaxSize(),
             color = tokens.background
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                tokens.accentPrimary.copy(alpha = 0.20f),
-                                tokens.background,
-                                tokens.accentSecondary.copy(alpha = 0.08f)
-                            )
-                        )
-                    )
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Unified iPhone 17 Pro Max Liquid Glass Wallpaper behind Theme Studio
+                Ios17LiquidWallpaper(themeId = state.activeTheme.id)
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 14.dp)
                 ) {
                     GlassTopBar(
                         versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug"),
-                        subtitle = "Theme Engine + Home Launcher"
+                        subtitle = "iOS 26 Liquid Glass · Launcher"
                     )
                     Spacer(Modifier.height(14.dp))
 
@@ -179,12 +173,23 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
 @Composable
 private fun HomeLauncherActivationCard() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val tokens = MirageTheme.tokens
-    val isDefault = remember { LauncherSystemHelper.isDefaultHomeLauncher(context) }
+    var isDefault by remember { mutableStateOf(LauncherSystemHelper.isDefaultHomeLauncher(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isDefault = LauncherSystemHelper.isDefaultHomeLauncher(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     GlassSurfaceCard(accentBorder = tokens.accentSecondary.copy(alpha = 0.6f)) {
         Text(
-            text = "PHONE HOME LAUNCHER (NON-ROOT)",
+            text = "IPHONE 17 PRO MAX HOME LAUNCHER",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -195,7 +200,7 @@ private fun HomeLauncherActivationCard() {
             text = if (isDefault) {
                 "MIRAGE Home Launcher is active as your default phone Home Screen."
             } else {
-                "Set MIRAGE UI as your default Home app so your phone's Home Screen, dock, and app drawer use the applied Liquid Glass theme."
+                "Set MIRAGE UI as your default Home app so your phone's Home Screen, Dynamic Island, iOS icons, dock, and Control Center stay active."
             },
             color = tokens.textSecondary,
             fontSize = 13.sp,

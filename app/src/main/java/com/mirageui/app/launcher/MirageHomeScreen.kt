@@ -14,13 +14,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -73,6 +72,7 @@ import com.mirageui.app.theme.ui.MirageTheme
 import com.mirageui.app.theme.ui.MirageThemeProvider
 import com.mirageui.app.theme.ui.ThemeStateHolder
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -81,10 +81,12 @@ import java.util.Locale
 @Composable
 fun MirageHomeScreen(
     stateHolder: ThemeStateHolder,
-    appsRepository: InstalledAppsRepository
+    appsRepository: InstalledAppsRepository,
+    resumeSignal: StateFlow<Int>
 ) {
     val context = LocalContext.current
     val themeState by stateHolder.uiState.collectAsState()
+    val resumeTick by resumeSignal.collectAsState()
 
     var allApps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(appsRepository.getPinnedPackages()) }
@@ -93,19 +95,32 @@ fun MirageHomeScreen(
     var spotlightOpen by remember { mutableStateOf(false) }
     var controlCenterOpen by remember { mutableStateOf(false) }
     var islandExpanded by remember { mutableStateOf(false) }
+    var liveBannerText by remember { mutableStateOf<String?>(null) }
+    var flashlightOn by remember { mutableStateOf(false) }
     var selectedAppMenu by remember { mutableStateOf<LaunchableApp?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    var batteryPct by remember { mutableIntStateOf(LauncherSystemHelper.getBatteryPercentage(context)) }
+    var telemetry by remember { mutableStateOf(LauncherSystemHelper.readTelemetry(context)) }
 
-    LaunchedEffect(Unit) {
+    // Reload apps & telemetry whenever returning to Home (detects newly installed/uninstalled apps)
+    LaunchedEffect(resumeTick) {
         allApps = appsRepository.loadLaunchableApps()
+        telemetry = LauncherSystemHelper.readTelemetry(context)
     }
 
+    // Live clock & telemetry ticker (10s interval keeps clock & icon hands fresh)
     LaunchedEffect(Unit) {
         while (true) {
             nowMillis = System.currentTimeMillis()
-            batteryPct = LauncherSystemHelper.getBatteryPercentage(context)
-            delay(15_000L)
+            telemetry = LauncherSystemHelper.readTelemetry(context)
+            delay(10_000L)
+        }
+    }
+
+    // Auto-dismiss Dynamic Island live activity banner after 2.2 seconds
+    LaunchedEffect(liveBannerText) {
+        if (liveBannerText != null) {
+            delay(2_200L)
+            liveBannerText = null
         }
     }
 
@@ -127,9 +142,12 @@ fun MirageHomeScreen(
         appsRepository.sortForIosHomePages(allApps, pinnedPackages, dockApps)
     }
 
+    // 4 Pages: Page 0 (Widgets + 12 apps), Page 1 (20 apps), Page 2 (20 apps), Page 3 (Full App Library)
     val page0Apps = remember(orderedApps) { orderedApps.take(12) }
     val page1Apps = remember(orderedApps) { orderedApps.drop(12).take(20) }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    val page2Apps = remember(orderedApps) { orderedApps.drop(32).take(20) }
+    val totalPages = if (page2Apps.isNotEmpty()) 4 else 3
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
 
     val filteredApps = remember(allApps, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -154,23 +172,7 @@ fun MirageHomeScreen(
         val tokens = MirageTheme.tokens
 
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF030712)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        var totalDrag = 0f
-                        detectVerticalDragGestures(
-                            onDragStart = { totalDrag = 0f },
-                            onVerticalDrag = { _, dragAmount ->
-                                totalDrag += dragAmount
-                                if (totalDrag > 95f && !controlCenterOpen && !spotlightOpen) {
-                                    controlCenterOpen = true
-                                    totalDrag = 0f
-                                }
-                            }
-                        )
-                    }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 // Procedural iPhone 17 Pro Max Liquid Glass Wallpaper
                 Ios17LiquidWallpaper(themeId = themeState.activeTheme.id)
 
@@ -183,12 +185,18 @@ fun MirageHomeScreen(
                     // Authentic iPhone 17 Pro Max Status Bar + Integrated Dynamic Island
                     IPhone17StatusBarWithIsland(
                         timeText = timeText,
-                        batteryPct = batteryPct,
+                        telemetry = telemetry,
                         islandExpanded = islandExpanded,
+                        liveBannerText = liveBannerText,
                         activeTheme = themeState.activeTheme,
                         themes = themeState.themes,
                         onToggleIsland = { islandExpanded = !islandExpanded },
-                        onSelectThemeQuick = { id -> stateHolder.applyThemeQuick(id) },
+                        onSelectThemeQuick = { id ->
+                            stateHolder.applyThemeQuick(id)
+                            val name = themeState.themes.firstOrNull { it.id == id }?.name ?: id
+                            liveBannerText = name
+                            islandExpanded = false
+                        },
                         onOpenControlCenter = {
                             islandExpanded = false
                             controlCenterOpen = true
@@ -201,7 +209,7 @@ fun MirageHomeScreen(
                         }
                     )
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     // Swipeable iPhone 17 Pro Max Home Pages + App Library
                     HorizontalPager(
@@ -210,15 +218,15 @@ fun MirageHomeScreen(
                             .weight(1f)
                             .fillMaxWidth()
                     ) { page ->
-                        when (page) {
-                            0 -> {
+                        val isLastPage = page == totalPages - 1
+                        when {
+                            page == 0 -> {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(horizontal = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    // Dual 2x2 iOS 26 Liquid Glass Widgets with authentic labels underneath
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -228,10 +236,13 @@ fun MirageHomeScreen(
                                             dateShortText = dateShortText,
                                             isDaytime = isDaytime,
                                             themeName = themeState.activeTheme.name,
+                                            onClick = {
+                                                LauncherSystemHelper.launchByKind(context, allApps, IosAppIconKind.CLOCK)
+                                            },
                                             modifier = Modifier.weight(1f)
                                         )
-                                        IosFourRingBatteriesWidget(
-                                            batteryPct = batteryPct,
+                                        IosFourRingTelemetryWidget(
+                                            telemetry = telemetry,
                                             onOpenControlCenter = { controlCenterOpen = true },
                                             onOpenThemeStudio = {
                                                 context.startActivity(
@@ -243,16 +254,16 @@ fun MirageHomeScreen(
                                         )
                                     }
 
-                                    // 4x3 Full-Size 62dp iOS 26 Squircle App Grid
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(4),
                                         modifier = Modifier.weight(1f),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         items(page0Apps, key = { it.packageName }) { app ->
                                             Ios17AppIconTile(
                                                 app = app,
+                                                nowMillis = nowMillis,
                                                 onClick = { LauncherSystemHelper.launchApp(context, app) },
                                                 onLongClick = { selectedAppMenu = app }
                                             )
@@ -261,7 +272,8 @@ fun MirageHomeScreen(
                                 }
                             }
 
-                            1 -> {
+                            !isLastPage -> {
+                                val appsForPage = if (page == 1) page1Apps else page2Apps
                                 LazyVerticalGrid(
                                     columns = GridCells.Fixed(4),
                                     modifier = Modifier
@@ -271,9 +283,10 @@ fun MirageHomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    items(page1Apps, key = { it.packageName }) { app ->
+                                    items(appsForPage, key = { it.packageName }) { app ->
                                         Ios17AppIconTile(
                                             app = app,
+                                            nowMillis = nowMillis,
                                             onClick = { LauncherSystemHelper.launchApp(context, app) },
                                             onLongClick = { selectedAppMenu = app }
                                         )
@@ -282,6 +295,7 @@ fun MirageHomeScreen(
                             }
 
                             else -> {
+                                // Last Page: iOS App Library (ALL installed apps + instant search)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -322,6 +336,7 @@ fun MirageHomeScreen(
                                         items(filteredApps, key = { it.packageName }) { app ->
                                             Ios17AppIconTile(
                                                 app = app,
+                                                nowMillis = nowMillis,
                                                 onClick = { LauncherSystemHelper.launchApp(context, app) },
                                                 onLongClick = { selectedAppMenu = app }
                                             )
@@ -355,7 +370,7 @@ fun MirageHomeScreen(
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            repeat(3) { idx ->
+                            repeat(totalPages) { idx ->
                                 Box(
                                     modifier = Modifier
                                         .size(if (pagerState.currentPage == idx) 7.dp else 6.dp)
@@ -374,6 +389,7 @@ fun MirageHomeScreen(
                     // Floating iPhone 17 Pro Max Liquid Glass Dock (4 x 62dp Squircle Icons)
                     Ios17FloatingDock(
                         dockApps = dockApps,
+                        nowMillis = nowMillis,
                         onLaunch = { app -> LauncherSystemHelper.launchApp(context, app) },
                         onLongClick = { app -> selectedAppMenu = app },
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -392,6 +408,19 @@ fun MirageHomeScreen(
                     Spacer(Modifier.height(4.dp))
                 }
 
+                // Transparent tap-outside dismiss scrim for Expanded Dynamic Island
+                if (islandExpanded) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 210.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { islandExpanded = false }
+                    )
+                }
+
                 // iOS Spotlight Search Overlay
                 AnimatedVisibility(
                     visible = spotlightOpen,
@@ -402,6 +431,7 @@ fun MirageHomeScreen(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         apps = filteredApps,
+                        nowMillis = nowMillis,
                         onLaunch = { app ->
                             LauncherSystemHelper.launchApp(context, app)
                             spotlightOpen = false
@@ -415,30 +445,43 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // Authentic iPhone 17 Pro Max Control Center Overlay
+                // Interactive iPhone 17 Pro Max Control Center Overlay
                 AnimatedVisibility(
                     visible = controlCenterOpen,
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
                     IPhone17ControlCenterOverlay(
-                        batteryPct = batteryPct,
+                        telemetry = telemetry,
+                        flashlightOn = flashlightOn,
                         activeTheme = themeState.activeTheme,
                         themes = themeState.themes,
-                        onSelectTheme = { stateHolder.applyThemeQuick(it) },
-                        onOpenWifi = { LauncherSystemHelper.openWifiSettings(context) },
+                        onToggleFlashlight = {
+                            val next = !flashlightOn
+                            if (LauncherSystemHelper.setFlashlight(context, next)) {
+                                flashlightOn = next
+                                liveBannerText = if (next) "Flashlight On" else "Flashlight Off"
+                            }
+                        },
+                        onSelectTheme = { id ->
+                            stateHolder.applyThemeQuick(id)
+                            val name = themeState.themes.firstOrNull { it.id == id }?.name ?: id
+                            liveBannerText = name
+                        },
+                        onOpenInternet = { LauncherSystemHelper.openInternetPanel(context) },
+                        onOpenAirplane = { LauncherSystemHelper.openAirplaneSettings(context) },
                         onOpenBluetooth = { LauncherSystemHelper.openBluetoothSettings(context) },
                         onOpenDisplay = { LauncherSystemHelper.openDisplaySettings(context) },
                         onOpenSound = { LauncherSystemHelper.openSoundSettings(context) },
+                        onLaunchQuickTool = { kind ->
+                            controlCenterOpen = false
+                            LauncherSystemHelper.launchByKind(context, allApps, kind)
+                        },
                         onOpenThemeStudio = {
                             controlCenterOpen = false
                             context.startActivity(
                                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
-                        },
-                        onOpenSettings = {
-                            controlCenterOpen = false
-                            LauncherSystemHelper.openDeviceSettings(context)
                         },
                         onClose = { controlCenterOpen = false }
                     )
@@ -511,6 +554,7 @@ private fun IosWeatherClockWidget(
     dateShortText: String,
     isDaytime: Boolean,
     themeName: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -520,7 +564,8 @@ private fun IosWeatherClockWidget(
         IosGlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(162.dp),
+                .height(158.dp)
+                .clickable { onClick() },
             cornerRadius = 28.dp,
             contentPadding = PaddingValues(15.dp)
         ) {
@@ -530,7 +575,7 @@ private fun IosWeatherClockWidget(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Jakarta",
+                    text = if (isDaytime) "Daylight" else "Night",
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
@@ -558,12 +603,12 @@ private fun IosWeatherClockWidget(
             Spacer(Modifier.weight(1f))
             Text(
                 text = dateShortText,
-                color = Color.White.copy(alpha = 0.90f),
+                color = Color.White.copy(alpha = 0.92f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = if (isDaytime) "Clear · $themeName" else "Night · $themeName",
+                text = themeName,
                 color = Color.White.copy(alpha = 0.68f),
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -571,21 +616,22 @@ private fun IosWeatherClockWidget(
             )
         }
         Spacer(Modifier.height(5.dp))
-        IosIconLabel("Weather")
+        IosIconLabel("Clock")
     }
 }
 
 @Composable
-private fun IosFourRingBatteriesWidget(
-    batteryPct: Int,
+private fun IosFourRingTelemetryWidget(
+    telemetry: DeviceTelemetry,
     onOpenControlCenter: () -> Unit,
     onOpenThemeStudio: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val safePct = batteryPct.coerceIn(0, 100)
-    val ringColor = when {
-        safePct <= 20 -> IosRedColor
-        safePct <= 35 -> IosOrangeColor
+    val safeBat = telemetry.batteryPct.coerceIn(0, 100)
+    val batColor = when {
+        telemetry.isCharging -> IosGreenColor
+        safeBat <= 20 -> IosRedColor
+        safeBat <= 35 -> IosOrangeColor
         else -> IosGreenColor
     }
 
@@ -596,10 +642,9 @@ private fun IosFourRingBatteriesWidget(
         IosGlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(162.dp)
-                .clickable { onOpenControlCenter() },
+                .height(158.dp),
             cornerRadius = 28.dp,
-            contentPadding = PaddingValues(14.dp)
+            contentPadding = PaddingValues(13.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -609,33 +654,37 @@ private fun IosFourRingBatteriesWidget(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    BatteryRingSlot(
-                        progress = safePct / 100f,
-                        ringColor = ringColor,
-                        centerText = if (batteryPct >= 0) "$safePct%" else "--",
+                    TelemetryRingSlot(
+                        progress = safeBat / 100f,
+                        ringColor = batColor,
+                        topLabel = if (telemetry.isCharging) "CHG" else "BAT",
+                        valueText = if (telemetry.batteryPct >= 0) "$safeBat%" else "--",
                         onClick = onOpenControlCenter
                     )
-                    BatteryRingSlot(
-                        progress = 1f,
+                    TelemetryRingSlot(
+                        progress = telemetry.ramUsedPct / 100f,
                         ringColor = IosBlueColor,
-                        centerText = "iOS",
-                        onClick = onOpenThemeStudio
+                        topLabel = "RAM",
+                        valueText = "${telemetry.ramUsedPct}%",
+                        onClick = onOpenControlCenter
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    BatteryRingSlot(
-                        progress = 0.78f,
-                        ringColor = Color.White.copy(alpha = 0.55f),
-                        centerText = "CC",
+                    TelemetryRingSlot(
+                        progress = telemetry.storageUsedPct / 100f,
+                        ringColor = Color(0xFF32ADE6),
+                        topLabel = "SSD",
+                        valueText = "${telemetry.storageUsedPct}%",
                         onClick = onOpenControlCenter
                     )
-                    BatteryRingSlot(
-                        progress = 0.90f,
+                    TelemetryRingSlot(
+                        progress = 1f,
                         ringColor = Color(0xFFAF52DE),
-                        centerText = "UI",
+                        topLabel = "UI",
+                        valueText = "iOS",
                         onClick = onOpenThemeStudio
                     )
                 }
@@ -647,10 +696,11 @@ private fun IosFourRingBatteriesWidget(
 }
 
 @Composable
-private fun BatteryRingSlot(
+private fun TelemetryRingSlot(
     progress: Float,
     ringColor: Color,
-    centerText: String,
+    topLabel: String,
+    valueText: String,
     onClick: () -> Unit
 ) {
     Box(
@@ -661,7 +711,7 @@ private fun BatteryRingSlot(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
-            val stroke = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
+            val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             drawArc(
                 color = Color.White.copy(alpha = 0.16f),
                 startAngle = 0f,
@@ -677,12 +727,20 @@ private fun BatteryRingSlot(
                 style = stroke
             )
         }
-        Text(
-            text = centerText,
-            color = Color.White,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = topLabel,
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = valueText,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -690,6 +748,7 @@ private fun BatteryRingSlot(
 @Composable
 private fun Ios17AppIconTile(
     app: LaunchableApp,
+    nowMillis: Long,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -705,7 +764,7 @@ private fun Ios17AppIconTile(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Ios17SquircleIcon(app = app, sizeDp = 62)
+        Ios17SquircleIcon(app = app, nowMillis = nowMillis, sizeDp = 62)
         Spacer(Modifier.height(5.dp))
         IosIconLabel(displayName)
     }
@@ -714,6 +773,7 @@ private fun Ios17AppIconTile(
 @Composable
 private fun Ios17SquircleIcon(
     app: LaunchableApp,
+    nowMillis: Long,
     sizeDp: Int
 ) {
     val squircle = RoundedCornerShape(16.dp)
@@ -725,18 +785,19 @@ private fun Ios17SquircleIcon(
         modifier = Modifier
             .size(sizeDp.dp)
             .clip(squircle)
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(Color(0xFF141824))
     ) {
         if (mappedKind != null) {
-            IosVectorAppIcon(kind = mappedKind, modifier = Modifier.fillMaxSize())
+            IosVectorAppIcon(kind = mappedKind, nowMillis = nowMillis, modifier = Modifier.fillMaxSize())
         } else {
+            val cropScale = if (app.isAdaptive) 1.06f else 1.28f
             Image(
                 bitmap = app.icon,
                 contentDescription = app.label,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer(scaleX = 1.18f, scaleY = 1.18f)
+                    .graphicsLayer(scaleX = cropScale, scaleY = cropScale)
             )
         }
 
@@ -771,7 +832,7 @@ private fun IosIconLabel(text: String) {
         textAlign = TextAlign.Center,
         style = TextStyle(
             shadow = Shadow(
-                color = Color.Black.copy(alpha = 0.72f),
+                color = Color.Black.copy(alpha = 0.75f),
                 offset = Offset(0f, 1.5f),
                 blurRadius = 4f
             )
@@ -783,6 +844,7 @@ private fun IosIconLabel(text: String) {
 @Composable
 private fun Ios17FloatingDock(
     dockApps: List<LaunchableApp>,
+    nowMillis: Long,
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     modifier: Modifier = Modifier
@@ -823,7 +885,7 @@ private fun Ios17FloatingDock(
                     onLongClick = { onLongClick(app) }
                 )
             ) {
-                Ios17SquircleIcon(app = app, sizeDp = 62)
+                Ios17SquircleIcon(app = app, nowMillis = nowMillis, sizeDp = 62)
             }
         }
     }
@@ -834,6 +896,7 @@ private fun Ios17SpotlightOverlay(
     query: String,
     onQueryChange: (String) -> Unit,
     apps: List<LaunchableApp>,
+    nowMillis: Long,
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     onClose: () -> Unit
@@ -842,8 +905,9 @@ private fun Ios17SpotlightOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xEA050812))
+            .displayCutoutPadding()
             .navigationBarsPadding()
-            .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp),
+            .padding(top = 18.dp, start = 20.dp, end = 20.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
@@ -892,6 +956,7 @@ private fun Ios17SpotlightOverlay(
             items(apps, key = { it.packageName }) { app ->
                 Ios17AppIconTile(
                     app = app,
+                    nowMillis = nowMillis,
                     onClick = { onLaunch(app) },
                     onLongClick = { onLongClick(app) }
                 )

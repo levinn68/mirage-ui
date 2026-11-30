@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,14 +101,14 @@ fun IosGlassSurface(
 }
 
 /**
- * Authentic iPhone 17 Pro Max top bar:
- * Left: SF-style time | Center: Integrated Dynamic Island | Right: Signal + Wi-Fi + Battery capsule.
+ * Authentic iPhone 17 Pro Max top bar with safe cutout handling + swipe-down trigger for Control Center.
  */
 @Composable
 fun IPhone17StatusBarWithIsland(
     timeText: String,
-    batteryPct: Int,
+    telemetry: DeviceTelemetry,
     islandExpanded: Boolean,
+    liveBannerText: String?,
     activeTheme: ThemeDefinition,
     themes: List<ThemeDefinition>,
     onToggleIsland: () -> Unit,
@@ -118,6 +120,20 @@ fun IPhone17StatusBarWithIsland(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .displayCutoutPadding()
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        totalDrag += dragAmount
+                        if (totalDrag > 52f) {
+                            onOpenControlCenter()
+                            totalDrag = 0f
+                        }
+                    }
+                )
+            }
             .padding(top = 10.dp, start = 20.dp, end = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -125,41 +141,47 @@ fun IPhone17StatusBarWithIsland(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp),
+                    .height(38.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: iPhone crisp bold time
                 Text(
                     text = timeText,
                     color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
-                    modifier = Modifier.width(66.dp)
+                    modifier = Modifier.width(64.dp)
                 )
 
-                // Center: Matte-black Dynamic Island with sapphire camera lens dot
                 CompactDynamicIsland(
-                    activeTheme = activeTheme,
+                    liveBannerText = liveBannerText,
+                    isCharging = telemetry.isCharging,
                     onClick = onToggleIsland
                 )
 
-                // Right: iOS Signal bars + Wi-Fi + Battery capsule (tap opens Control Center)
-                Row(
+                Column(
                     modifier = Modifier
                         .width(78.dp)
                         .clickable { onOpenControlCenter() },
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalAlignment = Alignment.End
                 ) {
-                    IosStatusGlyphs(batteryPct = batteryPct)
+                    IosStatusGlyphs(batteryPct = telemetry.batteryPct, isCharging = telemetry.isCharging)
+                    Spacer(Modifier.height(3.dp))
+                    // Subtle iPhone Control Center grabber line under top-right icons
+                    Box(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(2.5.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.42f))
+                    )
                 }
             }
         } else {
             ExpandedDynamicIsland(
                 timeText = timeText,
-                batteryPct = batteryPct,
+                telemetry = telemetry,
                 activeTheme = activeTheme,
                 themes = themes,
                 onCollapse = onToggleIsland,
@@ -173,20 +195,31 @@ fun IPhone17StatusBarWithIsland(
 
 @Composable
 private fun CompactDynamicIsland(
-    activeTheme: ThemeDefinition,
+    liveBannerText: String?,
+    isCharging: Boolean,
     onClick: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
+    val hasBanner = !liveBannerText.isNullOrBlank()
+    val pillWidth by animateDpAsState(
+        targetValue = if (hasBanner) 204.dp else 124.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "compactIslandWidth"
+    )
+
     Row(
         modifier = Modifier
-            .width(122.dp)
+            .width(pillWidth)
             .height(34.dp)
             .clip(CircleShape)
             .background(Color.Black)
             .border(
-                width = 0.7.dp,
+                width = 0.75.dp,
                 brush = Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))
+                    listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))
                 ),
                 shape = CircleShape
             )
@@ -195,29 +228,39 @@ private fun CompactDynamicIsland(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Subtle glowing theme indicator dot
         Box(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
                 .background(
-                    Brush.linearGradient(listOf(tokens.accentPrimary, tokens.accentSecondary))
+                    if (isCharging) Brush.linearGradient(listOf(IosGreenColor, Color(0xFF6BF07A)))
+                    else Brush.linearGradient(listOf(tokens.accentPrimary, tokens.accentSecondary))
                 )
         )
-        // Front camera sapphire lens reflection dot
+        if (hasBanner) {
+            Text(
+                text = liveBannerText.orEmpty(),
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+        }
         Box(
             modifier = Modifier
                 .size(11.dp)
                 .clip(CircleShape)
                 .background(Color(0xFF0A1428))
-                .border(0.8.dp, Color(0xFF1E3A8A).copy(alpha = 0.7f), CircleShape),
+                .border(0.8.dp, Color(0xFF1E3A8A).copy(alpha = 0.75f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF60A5FA).copy(alpha = 0.65f))
+                    .background(Color(0xFF60A5FA).copy(alpha = 0.70f))
             )
         }
     }
@@ -226,7 +269,7 @@ private fun CompactDynamicIsland(
 @Composable
 private fun ExpandedDynamicIsland(
     timeText: String,
-    batteryPct: Int,
+    telemetry: DeviceTelemetry,
     activeTheme: ThemeDefinition,
     themes: List<ThemeDefinition>,
     onCollapse: () -> Unit,
@@ -279,7 +322,8 @@ private fun ExpandedDynamicIsland(
                 Column {
                     Text("iOS 26 Liquid Glass", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "${activeTheme.name} · ${if (batteryPct >= 0) "$batteryPct%" else "Ready"}",
+                        text = "${activeTheme.name} · ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "Ready"}" +
+                            if (telemetry.isCharging) " ⚡" else "",
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 11.sp
                     )
@@ -357,16 +401,16 @@ private fun ExpandedDynamicIsland(
 }
 
 @Composable
-private fun IosStatusGlyphs(batteryPct: Int) {
+private fun IosStatusGlyphs(batteryPct: Int, isCharging: Boolean) {
     val safePct = batteryPct.coerceIn(0, 100)
     val fillColor = when {
+        isCharging -> IosGreenColor
         safePct <= 20 -> IosRedColor
         safePct <= 35 -> IosOrangeColor
         else -> Color.White
     }
     Canvas(modifier = Modifier.size(width = 74.dp, height = 16.dp)) {
         val h = size.height
-        // 4 iOS Cellular Signal Bars
         val barWidth = 3.dp.toPx()
         val barGap = 1.6.dp.toPx()
         val heights = listOf(0.38f, 0.56f, 0.76f, 0.96f)
@@ -380,7 +424,6 @@ private fun IosStatusGlyphs(batteryPct: Int) {
             )
         }
 
-        // iOS Wi-Fi Arcs
         val wifiCenter = Offset(28.dp.toPx(), h * 0.86f)
         drawCircle(Color.White, radius = 1.6.dp.toPx(), center = wifiCenter)
         drawArc(
@@ -402,7 +445,6 @@ private fun IosStatusGlyphs(batteryPct: Int) {
             style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
         )
 
-        // iOS Battery Capsule
         val batLeft = 42.dp.toPx()
         val batW = 27.dp.toPx()
         val batH = 13.dp.toPx()
@@ -422,7 +464,6 @@ private fun IosStatusGlyphs(batteryPct: Int) {
             size = Size(innerW.coerceAtLeast(2f), batH - innerPad * 2f),
             cornerRadius = CornerRadius(2.2.dp.toPx())
         )
-        // Battery cap nub
         drawRoundRect(
             color = Color.White.copy(alpha = 0.55f),
             topLeft = Offset(batLeft + batW + 1.5.dp.toPx(), batTop + batH * 0.30f),
@@ -433,20 +474,24 @@ private fun IosStatusGlyphs(batteryPct: Int) {
 }
 
 /**
- * Authentic iPhone 17 Pro Max (iOS 26 Liquid Glass) Control Center with interactive Brightness & Volume sliders.
+ * Interactive iPhone 17 Pro Max (iOS 26 Liquid Glass) Control Center with real Flashlight,
+ * native Connectivity Panel, live Brightness & Volume sliders, and Quick Tools.
  */
 @Composable
 fun IPhone17ControlCenterOverlay(
-    batteryPct: Int,
+    telemetry: DeviceTelemetry,
+    flashlightOn: Boolean,
     activeTheme: ThemeDefinition,
     themes: List<ThemeDefinition>,
+    onToggleFlashlight: () -> Unit,
     onSelectTheme: (String) -> Unit,
-    onOpenWifi: () -> Unit,
+    onOpenInternet: () -> Unit,
+    onOpenAirplane: () -> Unit,
     onOpenBluetooth: () -> Unit,
     onOpenDisplay: () -> Unit,
     onOpenSound: () -> Unit,
+    onLaunchQuickTool: (IosAppIconKind) -> Unit,
     onOpenThemeStudio: () -> Unit,
-    onOpenSettings: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -462,9 +507,10 @@ fun IPhone17ControlCenterOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE8040712))
+            .background(Color(0xEB040712))
+            .displayCutoutPadding()
             .navigationBarsPadding()
-            .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
+            .padding(top = 18.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
@@ -490,7 +536,7 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 1: 2x2 Connectivity Cluster + Atmosphere Now-Playing Card
+        // Row 1: 2x2 Connectivity Cluster + Device/Engine Card
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -510,14 +556,14 @@ fun IPhone17ControlCenterOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CircularControlButton("Air", Color.White.copy(alpha = 0.20f), onOpenSettings)
-                        CircularControlButton("5G", IosGreenColor, onOpenSettings)
+                        CircularControlButton("Air", Color.White.copy(alpha = 0.20f), onOpenAirplane)
+                        CircularControlButton("5G", IosGreenColor, onOpenInternet)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CircularControlButton("Wi-Fi", IosBlueColor, onOpenWifi)
+                        CircularControlButton("Wi-Fi", IosBlueColor, onOpenInternet)
                         CircularControlButton("BT", IosBlueColor, onOpenBluetooth)
                     }
                 }
@@ -545,7 +591,7 @@ fun IPhone17ControlCenterOverlay(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${Build.MODEL ?: "Android"} · ${if (batteryPct >= 0) "$batteryPct%" else "Ready"}",
+                    text = "${Build.MODEL ?: "Android"} · ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "Ready"}",
                     color = IosGreenColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
@@ -565,11 +611,11 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 2: Quick Tiles + Authentic Vertical iOS Brightness & Volume Glass Sliders
+        // Row 2: Quick Tiles + Interactive Vertical Brightness & Volume Glass Sliders
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(176.dp),
+                .height(172.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(
@@ -588,7 +634,7 @@ fun IPhone17ControlCenterOverlay(
                 ) {
                     Spacer(Modifier.weight(1f))
                     Text("Display & Glass", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Brightness & Refresh", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                    Text("RAM ${telemetry.ramUsedPct}% · Disk ${telemetry.storageUsedPct}%", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
                 }
                 IosGlassSurface(
@@ -600,13 +646,12 @@ fun IPhone17ControlCenterOverlay(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Spacer(Modifier.weight(1f))
-                    Text("Focus & Sound", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Ring & Haptics", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                    Text("Volume Panel", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Media, Ring & Alarm", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
                 }
             }
 
-            // Vertical Brightness & Volume Sliders
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -644,7 +689,29 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 3: 1-Tap Liquid Glass Theme Switcher Module
+        // Row 3: Authentic iOS Bottom Quick Tools (Real Flashlight, Clock, Calculator, Camera)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            CircularControlButton(
+                label = if (flashlightOn) "ON" else "Flash",
+                bgColor = if (flashlightOn) Color.White else Color.White.copy(alpha = 0.18f),
+                textColor = if (flashlightOn) Color(0xFF111827) else Color.White,
+                onClick = onToggleFlashlight
+            )
+            CircularControlButton("Clock", Color.White.copy(alpha = 0.18f)) {
+                onLaunchQuickTool(IosAppIconKind.CLOCK)
+            }
+            CircularControlButton("Calc", Color.White.copy(alpha = 0.18f)) {
+                onLaunchQuickTool(IosAppIconKind.CALCULATOR)
+            }
+            CircularControlButton("Cam", Color.White.copy(alpha = 0.18f)) {
+                onLaunchQuickTool(IosAppIconKind.CAMERA)
+            }
+        }
+
+        // Row 4: 1-Tap Liquid Glass Preset Switcher
         IosGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 28.dp,
@@ -667,7 +734,7 @@ fun IPhone17ControlCenterOverlay(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .defaultMinSize(minHeight = 46.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (isActive) tokens.accentPrimary.copy(alpha = 0.42f)
@@ -700,11 +767,12 @@ fun IPhone17ControlCenterOverlay(
 private fun CircularControlButton(
     label: String,
     bgColor: Color,
+    textColor: Color = Color.White,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(62.dp)
+            .size(64.dp)
             .clip(CircleShape)
             .background(bgColor)
             .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape)
@@ -713,7 +781,7 @@ private fun CircularControlButton(
     ) {
         Text(
             text = label,
-            color = Color.White,
+            color = textColor,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )

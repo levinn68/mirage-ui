@@ -1,15 +1,21 @@
 package com.mirageui.app.launcher
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,7 +26,15 @@ data class LaunchableApp(
     val label: String,
     val packageName: String,
     val activityName: String,
-    val icon: ImageBitmap
+    val icon: ImageBitmap,
+    val isAdaptive: Boolean = false
+)
+
+data class DeviceTelemetry(
+    val batteryPct: Int = -1,
+    val isCharging: Boolean = false,
+    val ramUsedPct: Int = 0,
+    val storageUsedPct: Int = 0
 )
 
 object LauncherSystemHelper {
@@ -32,60 +46,135 @@ object LauncherSystemHelper {
     }
 
     fun openHomeLauncherPicker(context: Context) {
-        val intent = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        safeStart(context, Intent(Settings.ACTION_HOME_SETTINGS))
     }
 
     fun openDeviceSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        safeStart(context, Intent(Settings.ACTION_SETTINGS))
+    }
+
+    fun openInternetPanel(context: Context) {
+        val panelIntent = Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+        if (!safeStart(context, panelIntent)) {
+            safeStart(context, Intent(Settings.ACTION_WIFI_SETTINGS))
+        }
     }
 
     fun openWifiSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        openInternetPanel(context)
     }
 
     fun openBluetoothSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        safeStart(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
+    fun openAirplaneSettings(context: Context) {
+        safeStart(context, Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
     }
 
     fun openDisplaySettings(context: Context) {
-        val intent = Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        safeStart(context, Intent(Settings.ACTION_DISPLAY_SETTINGS))
     }
 
     fun openSoundSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        val panelIntent = Intent(Settings.Panel.ACTION_VOLUME)
+        if (!safeStart(context, panelIntent)) {
+            safeStart(context, Intent(Settings.ACTION_SOUND_SETTINGS))
+        }
     }
 
     fun openAppInfo(context: Context, packageName: String) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.fromParts("package", packageName, null)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        safeStart(context, intent)
     }
 
     fun launchApp(context: Context, app: LaunchableApp): Boolean {
         val intent = context.packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return safeStart(context, intent)
+    }
+
+    fun launchByKind(context: Context, allApps: List<LaunchableApp>, kind: IosAppIconKind): Boolean {
+        val match = allApps.firstOrNull { IosIconPackMapper.matchKind(it.packageName, it.label) == kind }
+            ?: return false
+        return launchApp(context, match)
+    }
+
+    fun setFlashlight(context: Context, enable: Boolean): Boolean {
         return try {
-            context.startActivity(intent)
+            val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
+            val rearCameraId = cm.cameraIdList.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val facing = chars.get(CameraCharacteristics.LENS_FACING)
+                hasFlash && facing == CameraCharacteristics.LENS_FACING_BACK
+            } ?: cm.cameraIdList.firstOrNull { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return false
+            cm.setTorchMode(rearCameraId, enable)
             true
         } catch (_: Exception) {
             false
         }
     }
 
-    fun getBatteryPercentage(context: Context): Int {
-        return try {
+    fun readTelemetry(context: Context): DeviceTelemetry {
+        val batteryPct = try {
             val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
             bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: -1
         } catch (_: Exception) {
             -1
+        }
+
+        val isCharging = try {
+            val statusIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val status = statusIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        } catch (_: Exception) {
+            false
+        }
+
+        val ramUsedPct = try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val memInfo = ActivityManager.MemoryInfo()
+            if (am != null) {
+                am.getMemoryInfo(memInfo)
+                if (memInfo.totalMem > 0L) {
+                    val used = (memInfo.totalMem - memInfo.availMem).coerceAtLeast(0L)
+                    ((used * 100L) / memInfo.totalMem).toInt().coerceIn(1, 99)
+                } else 0
+            } else 0
+        } catch (_: Exception) {
+            0
+        }
+
+        val storageUsedPct = try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val total = stat.totalBytes
+            val avail = stat.availableBytes
+            if (total > 0L) {
+                (((total - avail).coerceAtLeast(0L) * 100L) / total).toInt().coerceIn(1, 99)
+            } else 0
+        } catch (_: Exception) {
+            0
+        }
+
+        return DeviceTelemetry(
+            batteryPct = batteryPct,
+            isCharging = isCharging,
+            ramUsedPct = ramUsedPct,
+            storageUsedPct = storageUsedPct
+        )
+    }
+
+    private fun safeStart(context: Context, intent: Intent): Boolean {
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 }
@@ -107,11 +196,13 @@ class InstalledAppsRepository(context: Context) {
                 val act = info.activityInfo.name
                 val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
                 val drawable = info.loadIcon(pm)
+                val isAdaptive = drawable is AdaptiveIconDrawable
                 LaunchableApp(
                     label = label,
                     packageName = pkg,
                     activityName = act,
-                    icon = renderFullBleedIosIcon(drawable)
+                    icon = renderFullBleedIosIcon(drawable),
+                    isAdaptive = isAdaptive
                 )
             }
             .distinctBy { it.packageName }
@@ -145,14 +236,11 @@ class InstalledAppsRepository(context: Context) {
             if (current.size >= 4) current.removeAt(0)
             current.add(packageName)
         }
+        prefs.edit().putStringSet(KEY_PINNED_PACKAGES, getPinnedPackages()).apply()
         prefs.edit().putString(KEY_DOCK_PACKAGES, current.joinToString(",")).apply()
         return current
     }
 
-    /**
-     * Picks recognizable everyday apps for the iPhone-style Dock & Page 1
-     * instead of showing random alphabetical developer apps first.
-     */
     fun pickSmartDockApps(allApps: List<LaunchableApp>, customDock: List<String>): List<LaunchableApp> {
         val byPkg = allApps.associateBy { it.packageName }
         if (customDock.isNotEmpty()) {
@@ -160,10 +248,10 @@ class InstalledAppsRepository(context: Context) {
             if (resolved.isNotEmpty()) return resolved.take(4)
         }
         val preferredGroups = listOf(
-            listOf("com.whatsapp", "com.google.android.dialer", "com.asus.contacts", "com.android.dialer"),
-            listOf("com.android.chrome", "org.mozilla.firefox", "com.brave.browser", "com.google.android.apps.messaging"),
-            listOf("com.asus.camera", "com.android.camera2", "com.google.android.apps.photos", "com.asus.gallery"),
-            listOf(appContext.packageName, "com.android.settings", "com.google.android.youtube")
+            listOf("com.google.android.dialer", "com.asus.contacts", "com.android.dialer", "com.whatsapp"),
+            listOf("com.android.chrome", "org.mozilla.firefox", "com.brave.browser"),
+            listOf("com.google.android.apps.messaging", "com.whatsapp", "com.asus.camera", "com.android.camera2"),
+            listOf(appContext.packageName, "com.android.settings", "com.google.android.apps.photos")
         )
         val picked = mutableListOf<LaunchableApp>()
         for (group in preferredGroups) {
@@ -189,40 +277,33 @@ class InstalledAppsRepository(context: Context) {
         val dockPkgs = dockApps.map { it.packageName }.toSet()
         val remaining = allApps.filter { it.packageName !in dockPkgs }
         val priorityKeywords = listOf(
-            "camera", "photos", "gallery", "youtube", "instagram", "tiktok",
-            "spotify", "maps", "gmail", "calendar", "clock", "deskclock",
-            "calculator", "play", "vending", "settings", "chrome", "whatsapp",
-            "telegram", "discord", "github", "termux", "mirageui"
+            "camera", "photos", "gallery", "calendar", "clock", "deskclock",
+            "calculator", "vending", "settings", "gmail", "maps", "files",
+            "documentsui", "keep", "youtube", "instagram", "tiktok",
+            "spotify", "whatsapp", "telegram", "discord", "termux", "mirageui"
         )
         return remaining.sortedWith(
             compareByDescending<LaunchableApp> { it.packageName in pinned }
+                .thenByDescending { IosIconPackMapper.matchKind(it.packageName, it.label) != null }
                 .thenByDescending { app ->
                     val lower = app.packageName.lowercase()
                     priorityKeywords.any { lower.contains(it) }
                 }
-                .thenBy { it.label.lowercase() }
+                .thenBy { IosIconPackMapper.resolveDisplayName(it).lowercase() }
         )
     }
 
-    /**
-     * Renders AdaptiveIconDrawable background + foreground full-bleed (stripping OEM circular rings)
-     * so icons fill the iOS squircle cleanly like iPhone 17 Pro Max.
-     */
-    private fun renderFullBleedIosIcon(drawable: Drawable, sizePx: Int = 160): ImageBitmap {
+    private fun renderFullBleedIosIcon(drawable: Drawable, sizePx: Int = 168): ImageBitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         if (drawable is AdaptiveIconDrawable) {
-            // Adaptive icons carry an 18dp safe inset on a 108dp canvas; expanding bounds by ~18%
-            // fills the squircle edge-to-edge cleanly without OEM circular bezels.
-            val inset = (sizePx * 0.22f).toInt()
-            val bg = drawable.background
-            val fg = drawable.foreground
-            bg?.let {
+            val inset = (sizePx * 0.25f).toInt()
+            drawable.background?.let {
                 it.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
                 it.draw(canvas)
             }
-            fg?.let {
+            drawable.foreground?.let {
                 it.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
                 it.draw(canvas)
             }

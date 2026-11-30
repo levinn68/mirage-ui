@@ -1,6 +1,7 @@
 package com.mirageui.app.launcher
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,10 +17,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MirageHomeActivity : ComponentActivity() {
 
     private val launcherScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val resumeSignal = MutableStateFlow(0)
     private lateinit var stateHolder: ThemeStateHolder
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +49,8 @@ class MirageHomeActivity : ComponentActivity() {
         setContent {
             MirageHomeScreen(
                 stateHolder = stateHolder,
-                appsRepository = appsRepository
+                appsRepository = appsRepository,
+                resumeSignal = resumeSignal
             )
         }
     }
@@ -54,6 +58,7 @@ class MirageHomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyFullScreenIphoneStatusBarMode()
+        resumeSignal.value = resumeSignal.value + 1
         if (::stateHolder.isInitialized) {
             stateHolder.restoreOnLaunch()
         }
@@ -66,6 +71,10 @@ class MirageHomeActivity : ComponentActivity() {
 
     private fun applyFullScreenIphoneStatusBarMode() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
