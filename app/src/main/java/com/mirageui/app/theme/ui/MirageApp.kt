@@ -1,10 +1,12 @@
 package com.mirageui.app.theme.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,8 +14,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,10 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mirageui.app.BuildConfig
+import com.mirageui.app.launcher.LauncherSystemHelper
+import com.mirageui.app.launcher.MirageHomeActivity
 import com.mirageui.app.theme.catalog.BuiltInPresets
 import com.mirageui.app.theme.diagnostics.ThemeDiagnosticCode
 import com.mirageui.app.theme.ui.components.ActiveThemeSummary
@@ -77,8 +85,8 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                         .padding(horizontal = 18.dp, vertical = 14.dp)
                 ) {
                     GlassTopBar(
-                        versionName = "0.3.0",
-                        subtitle = "Theme Engine · Non-Root"
+                        versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug"),
+                        subtitle = "Theme Engine + Home Launcher"
                     )
                     Spacer(Modifier.height(14.dp))
 
@@ -169,6 +177,56 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
 }
 
 @Composable
+private fun HomeLauncherActivationCard() {
+    val context = LocalContext.current
+    val tokens = MirageTheme.tokens
+    val isDefault = remember { LauncherSystemHelper.isDefaultHomeLauncher(context) }
+
+    GlassSurfaceCard(accentBorder = tokens.accentSecondary.copy(alpha = 0.6f)) {
+        Text(
+            text = "PHONE HOME LAUNCHER (NON-ROOT)",
+            color = tokens.accentSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (isDefault) {
+                "MIRAGE Home Launcher is active as your default phone Home Screen."
+            } else {
+                "Set MIRAGE UI as your default Home app so your phone's Home Screen, dock, and app drawer use the applied Liquid Glass theme."
+            },
+            color = tokens.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(12.dp))
+        PrimaryGlassButton(
+            label = if (isDefault) "Change Default Home App" else "Set as Phone Home Launcher",
+            enabled = true,
+            loading = false,
+            onClick = { LauncherSystemHelper.openHomeLauncherPicker(context) }
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                context.startActivity(
+                    Intent(context, MirageHomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.textPrimary)
+        ) {
+            Text("Open MIRAGE Home Screen Now", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
 private fun HomeOverviewSection(
     state: ThemeUiState,
     onOpenStudio: () -> Unit
@@ -193,12 +251,14 @@ private fun HomeOverviewSection(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Every MIRAGE surface consumes one canonical semantic theme state, persisted locally with rollback protection and zero root access.",
+            text = "Every MIRAGE surface—including MIRAGE Home Launcher—consumes one canonical semantic theme state, persisted locally with zero root access.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
     }
+
+    HomeLauncherActivationCard()
 
     ActiveThemeSummary(
         activeTheme = state.activeTheme,
@@ -237,7 +297,7 @@ private fun ThemeStudioSection(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Tap a preset to preview safely. Active theme changes only when you press Apply.",
+            text = "Tap a preset to preview safely. Active theme changes across Theme Studio and MIRAGE Home Launcher when you press Apply.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 19.sp
@@ -291,6 +351,8 @@ private fun ThemeSettingsSection(
     onRetryApply: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
+
+    HomeLauncherActivationCard()
 
     ActiveThemeSummary(activeTheme = state.activeTheme)
 
