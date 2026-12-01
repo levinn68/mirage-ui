@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/system-wide-launcher-liquid-glass
+      - build/mirage-android-latest-2026-12-01
   pull_request:
     branches: [ main ]
   workflow_dispatch:
