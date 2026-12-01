@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.rememberDrawablePainter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -443,7 +444,7 @@ private fun AppShortcut(app: InstalledApp, modifier: Modifier = Modifier, onClic
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.graphics.painter.Painter?.let { error("unreachable") } ?: androidx.compose.ui.graphics.painter.rememberDrawablePainter(app.icon),
+            painter = rememberDrawablePainter(app.icon),
             contentDescription = null,
             modifier = Modifier.size(46.dp)
         )
