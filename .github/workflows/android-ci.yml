@@ -38,17 +38,17 @@ jobs:
       - name: Prepare versioned APK & checksum
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-1.0.0-debug.apk
-          ls -lh dist/mirage-ui-1.0.0-debug.apk
-          sha256sum dist/mirage-ui-1.0.0-debug.apk | tee dist/mirage-ui-1.0.0-debug.apk.sha256
+          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-1.1.0-debug.apk
+          ls -lh dist/mirage-ui-1.1.0-debug.apk
+          sha256sum dist/mirage-ui-1.1.0-debug.apk | tee dist/mirage-ui-1.1.0-debug.apk.sha256
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mirage-ui-debug-apk
           path: |
-            dist/mirage-ui-1.0.0-debug.apk
-            dist/mirage-ui-1.0.0-debug.apk.sha256
+            dist/mirage-ui-1.1.0-debug.apk
+            dist/mirage-ui-1.1.0-debug.apk.sha256
           if-no-files-found: error
 
       - name: Upload unit test report
@@ -62,19 +62,19 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-debug
-          name: MIRAGE UI v1.0.0 Debug (iPhone 17 Pro Max Full iOS 26 Overhaul)
+          tag_name: v1.1.0-debug
+          name: MIRAGE UI v1.1.0 Debug (iOS 26 / iPhone 17 Pro Max Final Edition)
           prerelease: true
           make_latest: "true"
           body: |
-            Installable debug build of **MIRAGE UI v1.0.0** — Massive **iPhone 17 Pro Max (iOS 26 Liquid Glass)** UI/UX Overhaul.
+            Installable debug build of **MIRAGE UI v1.1.0** — Finalized **iPhone 17 Pro Max (iOS 26 Liquid Glass)** Style Edition.
 
-            - **Interactive iPhone 17 Pro Max Lock Screen**: Massive 94sp depth clock, inline telemetry pills, Liquid Glass notification card, real Flashlight & Camera buttons, and Swipe-Up-to-Unlock drag physics.
-            - **iOS Today View (Swipe Right from Home)**: Live HH:mm:ss clock & day progress bar, real Battery/RAM/Storage telemetry cards, and 1-tap wallpaper switcher.
-            - **iOS App Library with 2x2 Liquid Glass Category Folders**: Automatic categorization (`Social`, `Media & Fun`, `Tools & Dev`, `Productivity`, `Utilities`, `System`) with expandable glass folder modals.
-            - **Real iOS Jiggle Edit Mode + iOS 18/26 Customize Sheet**: Switch live between 4 icon styles (`Default`, `Dark`, `Clear Glass`, `Tinted`), `Small` vs `Large` (label-free) icons, and 6 animated breathing iPhone 17 Pro Max wallpapers (`Sapphire 17`, `Desert Titanium`, `Glacial Cyan`, `Cosmic Violet`, `Emerald Aurora`, `Obsidian Chrome`).
-            - **Haptic Feedback** + **Dynamic Island Live Activity** + **Interactive Control Center** with real Flashlight, Brightness & Volume sliders.
-            - Tap `mirage-ui-1.0.0-debug.apk` below to download and install directly on Android.
+            - **True Apple Continuous Squircle (`AppleSquircleShape`)**: Superellipse curvature (`n = 4.6`) across all icons, widgets, App Library folders, and floating Dock.
+            - **Split Top-Bar Gestures**: Swipe down on top-left/center for Lock/Notification view; swipe down on top-right for Control Center.
+            - **Dynamic Island Live Music Equalizer**: Animated equalizer bars automatically appear in the Dynamic Island when music is playing.
+            - **iOS 26 Vector Control Center + Real Now Playing Card**: Crisp vector glyphs (Airplane, Cellular, Wi-Fi, Bluetooth, Flashlight, Clock, Calculator, Camera, Sun/Volume sliders) plus Prev / Play-Pause / Next media controls.
+            - **Jiggle `-` Remove Badge**: Tap `-` in Edit mode (or use long-press menu) to remove/restore apps from Home Screen while keeping them in App Library.
+            - Tap `mirage-ui-1.1.0-debug.apk` below to download and install directly on Android.
           files: |
-            dist/mirage-ui-1.0.0-debug.apk
-            dist/mirage-ui-1.0.0-debug.apk.sha256
+            dist/mirage-ui-1.1.0-debug.apk
+            dist/mirage-ui-1.1.0-debug.apk.sha256
