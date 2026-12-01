@@ -4,9 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.view.KeyEvent
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mirageui.app.theme.model.ThemeDefinition
 import com.mirageui.app.theme.ui.MirageTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 val IosBlueColor = Color(0xFF0A84FF)
 val IosGreenColor = Color(0xFF34C759)
@@ -71,7 +81,7 @@ fun IosGlassSurface(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = MirageTheme.tokens
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = AppleSquircleShape(cornerRadius = cornerRadius)
     Column(
         modifier = modifier
             .clip(shape)
@@ -100,6 +110,12 @@ fun IosGlassSurface(
     )
 }
 
+/**
+ * Authentic iPhone 17 Pro Max Status Bar + Dynamic Island:
+ * - Swipe down on left/center opens iOS Notification / Lock Screen.
+ * - Swipe down on top-right opens iOS Control Center.
+ * - Shows live music equalizer bars inside Dynamic Island when audio is active.
+ */
 @Composable
 fun IPhone17StatusBarWithIsland(
     timeText: String,
@@ -122,24 +138,10 @@ fun IPhone17StatusBarWithIsland(
         modifier = modifier
             .fillMaxWidth()
             .displayCutoutPadding()
-            .pointerInput(Unit) {
-                var totalDrag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { totalDrag = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        totalDrag += dragAmount
-                        if (totalDrag > 52f) {
-                            onOpenControlCenter()
-                            totalDrag = 0f
-                        }
-                    }
-                )
-            }
             .padding(top = 10.dp, start = 20.dp, end = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (jiggleMode) {
-            // Authentic iOS Edit Home Screen top pills ("Customize" on left, "Done" on right)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,28 +177,64 @@ fun IPhone17StatusBarWithIsland(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = timeText,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
+                // Left zone: swipe down opens Notification/Lock Screen
+                Box(
                     modifier = Modifier
-                        .width(64.dp)
-                        .clickable { onOpenLockScreen() }
-                )
+                        .width(68.dp)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            var drag = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { drag = 0f },
+                                onVerticalDrag = { _, dy ->
+                                    drag += dy
+                                    if (drag > 44f) {
+                                        onOpenLockScreen()
+                                        drag = 0f
+                                    }
+                                }
+                            )
+                        }
+                        .clickable { onOpenLockScreen() },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = timeText,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp
+                    )
+                }
 
                 CompactDynamicIsland(
                     liveBannerText = liveBannerText,
                     isCharging = telemetry.isCharging,
+                    isMusicPlaying = telemetry.isMusicPlaying,
                     onClick = onToggleIsland
                 )
 
+                // Right zone: swipe down or tap opens Control Center
                 Column(
                     modifier = Modifier
-                        .width(78.dp)
+                        .width(82.dp)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            var drag = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { drag = 0f },
+                                onVerticalDrag = { _, dy ->
+                                    drag += dy
+                                    if (drag > 44f) {
+                                        onOpenControlCenter()
+                                        drag = 0f
+                                    }
+                                }
+                            )
+                        }
                         .clickable { onOpenControlCenter() },
-                    horizontalAlignment = Alignment.End
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center
                 ) {
                     IosStatusGlyphs(batteryPct = telemetry.batteryPct, isCharging = telemetry.isCharging)
                     Spacer(Modifier.height(3.dp))
@@ -230,12 +268,18 @@ fun IPhone17StatusBarWithIsland(
 private fun CompactDynamicIsland(
     liveBannerText: String?,
     isCharging: Boolean,
+    isMusicPlaying: Boolean,
     onClick: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
     val hasBanner = !liveBannerText.isNullOrBlank()
+    val targetWidth = when {
+        hasBanner -> 208.dp
+        isMusicPlaying -> 164.dp
+        else -> 124.dp
+    }
     val pillWidth by animateDpAsState(
-        targetValue = if (hasBanner) 204.dp else 124.dp,
+        targetValue = targetWidth,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -280,6 +324,8 @@ private fun CompactDynamicIsland(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
+        } else if (isMusicPlaying) {
+            DynamicIslandEqualizer()
         }
         Box(
             modifier = Modifier
@@ -294,6 +340,42 @@ private fun CompactDynamicIsland(
                     .size(4.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF60A5FA).copy(alpha = 0.70f))
+            )
+        }
+    }
+}
+
+@Composable
+private fun DynamicIslandEqualizer() {
+    val transition = rememberInfiniteTransition(label = "islandEq")
+    val bar1 by transition.animateFloat(
+        initialValue = 0.3f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse), label = "b1"
+    )
+    val bar2 by transition.animateFloat(
+        initialValue = 1f, targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(280), RepeatMode.Reverse), label = "b2"
+    )
+    val bar3 by transition.animateFloat(
+        initialValue = 0.4f, targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(390), RepeatMode.Reverse), label = "b3"
+    )
+    val bar4 by transition.animateFloat(
+        initialValue = 0.85f, targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(310), RepeatMode.Reverse), label = "b4"
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(14.dp)
+    ) {
+        listOf(bar1, bar2, bar3, bar4).forEach { frac ->
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .fillMaxHeight(frac)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFB7185))
             )
         }
     }
@@ -509,6 +591,14 @@ private fun IosStatusGlyphs(batteryPct: Int, isCharging: Boolean) {
     }
 }
 
+private enum class CcGlyph {
+    AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, CLOCK, CALCULATOR, CAMERA
+}
+
+/**
+ * Authentic iPhone 17 Pro Max (iOS 26 Liquid Glass) Control Center with vector glyphs,
+ * real Media Now Playing controls, Flashlight, Brightness & Volume sliders, and Theme Switcher.
+ */
 @Composable
 fun IPhone17ControlCenterOverlay(
     telemetry: DeviceTelemetry,
@@ -544,20 +634,15 @@ fun IPhone17ControlCenterOverlay(
             .background(Color(0xEB040712))
             .displayCutoutPadding()
             .navigationBarsPadding()
-            .padding(top = 18.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(top = 14.dp, start = 20.dp, end = 20.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Control Center",
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Control Center", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
@@ -581,6 +666,7 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
+        // Row 1: 2x2 Vector Connectivity Cluster + Real Now Playing Media Card
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -588,7 +674,7 @@ fun IPhone17ControlCenterOverlay(
             IosGlassSurface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(166.dp),
+                    .height(162.dp),
                 cornerRadius = 30.dp,
                 contentPadding = PaddingValues(14.dp)
             ) {
@@ -596,82 +682,69 @@ fun IPhone17ControlCenterOverlay(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        CircularControlButton(label = "Air", bgColor = Color.White.copy(alpha = 0.20f), onClick = onOpenAirplane)
-                        CircularControlButton(label = "5G", bgColor = IosGreenColor, onClick = onOpenInternet)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        VectorControlCircle(CcGlyph.AIRPLANE, Color.White.copy(alpha = 0.20f), Color.White, onOpenAirplane)
+                        VectorControlCircle(CcGlyph.CELLULAR, IosGreenColor, Color.White, onOpenInternet)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        CircularControlButton(label = "Wi-Fi", bgColor = IosBlueColor, onClick = onOpenInternet)
-                        CircularControlButton(label = "BT", bgColor = IosBlueColor, onClick = onOpenBluetooth)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        VectorControlCircle(CcGlyph.WIFI, IosBlueColor, Color.White, onOpenInternet)
+                        VectorControlCircle(CcGlyph.BLUETOOTH, IosBlueColor, Color.White, onOpenBluetooth)
                     }
                 }
             }
 
+            // Real Media Now Playing Control Card
             IosGlassSurface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(166.dp),
+                    .height(162.dp),
                 cornerRadius = 30.dp,
-                contentPadding = PaddingValues(16.dp)
+                contentPadding = PaddingValues(15.dp)
             ) {
                 Text(
-                    text = "MIRAGE ENGINE",
-                    color = Color.White.copy(alpha = 0.62f),
+                    text = if (telemetry.isMusicPlaying) "NOW PLAYING" else "MEDIA & ENGINE",
+                    color = if (telemetry.isMusicPlaying) IosGreenColor else Color.White.copy(alpha = 0.62f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.9.sp
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = activeTheme.name,
+                    text = if (telemetry.isMusicPlaying) "Audio Active" else activeTheme.name,
                     color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
                 Text(
                     text = "${Build.MODEL ?: "Android"} · ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "Ready"}",
-                    color = IosGreenColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontSize = 11.sp
                 )
                 Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { onOpenCustomize() }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Icons", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MediaKeyButton("<<") {
+                        LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                     }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(IosBlueColor)
-                            .clickable { onOpenThemeStudio() }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Studio", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    MediaKeyButton(if (telemetry.isMusicPlaying) "||" else ">", primary = true) {
+                        LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                    }
+                    MediaKeyButton(">>") {
+                        LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
                     }
                 }
             }
         }
 
+        // Row 2: Quick Tiles + Vector Brightness & Volume Glass Sliders
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(172.dp),
+                .height(164.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(
@@ -684,26 +757,26 @@ fun IPhone17ControlCenterOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .clickable { onOpenDisplay() },
+                        .clickable { onOpenCustomize() },
                     cornerRadius = 24.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Spacer(Modifier.weight(1f))
-                    Text("Display & Glass", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("RAM ${telemetry.ramUsedPct}% · Disk ${telemetry.storageUsedPct}%", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+                    Text("Customize Icons", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Clear Glass · Dark · Size", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
                 }
                 IosGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .clickable { onOpenSound() },
+                        .clickable { onOpenThemeStudio() },
                     cornerRadius = 24.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Spacer(Modifier.weight(1f))
-                    Text("Volume Panel", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Media, Ring & Alarm", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+                    Text("Theme Studio", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("RAM ${telemetry.ramUsedPct}% · Disk ${telemetry.storageUsedPct}%", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
                 }
             }
@@ -715,7 +788,7 @@ fun IPhone17ControlCenterOverlay(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 VerticalIosGlassSlider(
-                    label = "SUN",
+                    isBrightness = true,
                     fraction = brightnessFrac,
                     onFractionChange = { next ->
                         brightnessFrac = next
@@ -731,7 +804,7 @@ fun IPhone17ControlCenterOverlay(
                         .fillMaxHeight()
                 )
                 VerticalIosGlassSlider(
-                    label = "VOL",
+                    isBrightness = false,
                     fraction = volumeFrac,
                     onFractionChange = { next ->
                         volumeFrac = next
@@ -745,39 +818,45 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
+        // Row 3: Authentic Vector Quick Tools (Flashlight, Clock, Calculator, Camera)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            CircularControlButton(
-                label = if (flashlightOn) "ON" else "Flash",
+            VectorControlCircle(
+                glyph = CcGlyph.FLASHLIGHT,
                 bgColor = if (flashlightOn) Color.White else Color.White.copy(alpha = 0.18f),
-                textColor = if (flashlightOn) Color(0xFF111827) else Color.White,
+                iconColor = if (flashlightOn) Color(0xFF111827) else Color.White,
                 onClick = onToggleFlashlight
             )
-            CircularControlButton(label = "Clock", bgColor = Color.White.copy(alpha = 0.18f)) {
+            VectorControlCircle(CcGlyph.CLOCK, Color.White.copy(alpha = 0.18f), Color.White) {
                 onLaunchQuickTool(IosAppIconKind.CLOCK)
             }
-            CircularControlButton(label = "Calc", bgColor = Color.White.copy(alpha = 0.18f)) {
+            VectorControlCircle(CcGlyph.CALCULATOR, Color.White.copy(alpha = 0.18f), Color.White) {
                 onLaunchQuickTool(IosAppIconKind.CALCULATOR)
             }
-            CircularControlButton(label = "Cam", bgColor = Color.White.copy(alpha = 0.18f)) {
+            VectorControlCircle(CcGlyph.CAMERA, Color.White.copy(alpha = 0.18f), Color.White) {
                 onLaunchQuickTool(IosAppIconKind.CAMERA)
             }
         }
 
+        // Row 4: 1-Tap Liquid Glass Preset Switcher
         IosGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 28.dp,
-            contentPadding = PaddingValues(16.dp)
+            contentPadding = PaddingValues(14.dp)
         ) {
-            Text(
-                text = "LIQUID GLASS PRESET",
-                color = Color.White.copy(alpha = 0.65f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("LIQUID GLASS PRESET", color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Display", color = IosBlueColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onOpenDisplay() })
+                    Text("Sound", color = IosBlueColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onOpenSound() })
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -788,7 +867,7 @@ fun IPhone17ControlCenterOverlay(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 46.dp)
+                            .defaultMinSize(minHeight = 44.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (isActive) tokens.accentPrimary.copy(alpha = 0.42f)
@@ -800,7 +879,7 @@ fun IPhone17ControlCenterOverlay(
                                 RoundedCornerShape(16.dp)
                             )
                             .clickable { onSelectTheme(preset.id) }
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -818,38 +897,122 @@ fun IPhone17ControlCenterOverlay(
 }
 
 @Composable
-private fun CircularControlButton(
-    label: String,
-    bgColor: Color,
-    textColor: Color = Color.White,
+private fun MediaKeyButton(
+    symbol: String,
+    primary: Boolean = false,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(64.dp)
+            .size(if (primary) 42.dp else 36.dp)
+            .clip(CircleShape)
+            .background(if (primary) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.12f))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+private fun VectorControlCircle(
+    glyph: CcGlyph,
+    bgColor: Color,
+    iconColor: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(62.dp)
             .clip(CircleShape)
             .background(bgColor)
             .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = textColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Canvas(modifier = Modifier.size(26.dp)) {
+            val w = size.width
+            val h = size.height
+            val c = Offset(w / 2f, h / 2f)
+            when (glyph) {
+                CcGlyph.AIRPLANE -> {
+                    val p = Path().apply {
+                        moveTo(w * 0.50f, h * 0.10f)
+                        lineTo(w * 0.58f, h * 0.42f)
+                        lineTo(w * 0.90f, h * 0.62f)
+                        lineTo(w * 0.90f, h * 0.72f)
+                        lineTo(w * 0.58f, h * 0.60f)
+                        lineTo(w * 0.56f, h * 0.82f)
+                        lineTo(w * 0.70f, h * 0.92f)
+                        lineTo(w * 0.50f, h * 0.88f)
+                        lineTo(w * 0.30f, h * 0.92f)
+                        lineTo(w * 0.44f, h * 0.82f)
+                        lineTo(w * 0.42f, h * 0.60f)
+                        lineTo(w * 0.10f, h * 0.72f)
+                        lineTo(w * 0.10f, h * 0.62f)
+                        lineTo(w * 0.42f, h * 0.42f)
+                        close()
+                    }
+                    drawPath(p, iconColor)
+                }
+                CcGlyph.CELLULAR -> {
+                    drawLine(iconColor, Offset(w * 0.50f, h * 0.25f), Offset(w * 0.50f, h * 0.88f), 2.4.dp.toPx(), StrokeCap.Round)
+                    drawCircle(iconColor, radius = 2.6.dp.toPx(), center = Offset(w * 0.50f, h * 0.24f))
+                    drawArc(iconColor, -40f, 80f, false, Offset(w * 0.22f, h * 0.08f), Size(w * 0.56f, h * 0.42f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                    drawArc(iconColor, 140f, 80f, false, Offset(w * 0.22f, h * 0.08f), Size(w * 0.56f, h * 0.42f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                CcGlyph.WIFI -> {
+                    val wc = Offset(w * 0.50f, h * 0.78f)
+                    drawCircle(iconColor, radius = 2.2.dp.toPx(), center = wc)
+                    drawArc(iconColor, -135f, 90f, false, Offset(wc.x - w * 0.24f, wc.y - w * 0.24f), Size(w * 0.48f, w * 0.48f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                    drawArc(iconColor, -135f, 90f, false, Offset(wc.x - w * 0.44f, wc.y - w * 0.44f), Size(w * 0.88f, w * 0.88f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                CcGlyph.BLUETOOTH -> {
+                    val p = Path().apply {
+                        moveTo(w * 0.34f, h * 0.30f)
+                        lineTo(w * 0.70f, h * 0.66f)
+                        lineTo(w * 0.50f, h * 0.86f)
+                        lineTo(w * 0.50f, h * 0.14f)
+                        lineTo(w * 0.70f, h * 0.34f)
+                        lineTo(w * 0.34f, h * 0.70f)
+                    }
+                    drawPath(p, iconColor, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                CcGlyph.FLASHLIGHT -> {
+                    drawRoundRect(iconColor, Offset(w * 0.36f, h * 0.38f), Size(w * 0.28f, h * 0.48f), CornerRadius(3.dp.toPx()))
+                    drawRoundRect(iconColor, Offset(w * 0.28f, h * 0.18f), Size(w * 0.44f, h * 0.22f), CornerRadius(3.dp.toPx()))
+                }
+                CcGlyph.CLOCK -> {
+                    drawCircle(iconColor, radius = w * 0.40f, center = c, style = Stroke(2.2.dp.toPx()))
+                    drawLine(iconColor, c, Offset(c.x, c.y - h * 0.22f), 2.2.dp.toPx(), StrokeCap.Round)
+                    drawLine(iconColor, c, Offset(c.x + w * 0.18f, c.y + h * 0.08f), 2.2.dp.toPx(), StrokeCap.Round)
+                }
+                CcGlyph.CALCULATOR -> {
+                    drawRoundRect(iconColor, Offset(w * 0.20f, h * 0.12f), Size(w * 0.60f, h * 0.76f), CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()))
+                    drawLine(iconColor, Offset(w * 0.30f, h * 0.34f), Offset(w * 0.70f, h * 0.34f), 2.dp.toPx())
+                    drawCircle(iconColor, 2.dp.toPx(), Offset(w * 0.36f, h * 0.54f))
+                    drawCircle(iconColor, 2.dp.toPx(), Offset(w * 0.64f, h * 0.54f))
+                    drawCircle(iconColor, 2.dp.toPx(), Offset(w * 0.36f, h * 0.72f))
+                    drawCircle(iconColor, 2.dp.toPx(), Offset(w * 0.64f, h * 0.72f))
+                }
+                CcGlyph.CAMERA -> {
+                    drawRoundRect(iconColor, Offset(w * 0.14f, h * 0.30f), Size(w * 0.72f, h * 0.48f), CornerRadius(4.dp.toPx()), style = Stroke(2.2.dp.toPx()))
+                    drawCircle(iconColor, w * 0.14f, Offset(w * 0.50f, h * 0.54f), style = Stroke(2.dp.toPx()))
+                    drawLine(iconColor, Offset(w * 0.38f, h * 0.24f), Offset(w * 0.62f, h * 0.24f), 2.5.dp.toPx(), StrokeCap.Round)
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun VerticalIosGlassSlider(
-    label: String,
+    isBrightness: Boolean,
     fraction: Float,
     onFractionChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = AppleSquircleShape(cornerRadius = 26.dp)
     Box(
         modifier = modifier
             .clip(shape)
@@ -870,12 +1033,40 @@ private fun VerticalIosGlassSlider(
                 .fillMaxHeight(fraction.coerceIn(0.08f, 1f))
                 .background(Color.White.copy(alpha = 0.90f))
         )
-        Text(
-            text = label,
-            color = Color(0xFF111827),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.padding(bottom = 14.dp)
-        )
+        Canvas(
+            modifier = Modifier
+                .padding(bottom = 14.dp)
+                .size(22.dp)
+        ) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val tint = Color(0xFF1F2937)
+            if (isBrightness) {
+                drawCircle(tint, radius = size.width * 0.20f, center = c)
+                for (i in 0 until 8) {
+                    val a = i * (2.0 * PI / 8.0)
+                    val r1 = size.width * 0.30f
+                    val r2 = size.width * 0.44f
+                    drawLine(
+                        tint,
+                        Offset(c.x + (cos(a) * r1).toFloat(), c.y + (sin(a) * r1).toFloat()),
+                        Offset(c.x + (cos(a) * r2).toFloat(), c.y + (sin(a) * r2).toFloat()),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            } else {
+                val p = Path().apply {
+                    moveTo(size.width * 0.16f, size.height * 0.38f)
+                    lineTo(size.width * 0.36f, size.height * 0.38f)
+                    lineTo(size.width * 0.58f, size.height * 0.18f)
+                    lineTo(size.width * 0.58f, size.height * 0.82f)
+                    lineTo(size.width * 0.36f, size.height * 0.62f)
+                    lineTo(size.width * 0.16f, size.height * 0.62f)
+                    close()
+                }
+                drawPath(p, tint)
+                drawArc(tint, -45f, 90f, false, Offset(size.width * 0.54f, size.height * 0.28f), Size(size.width * 0.32f, size.height * 0.44f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
     }
 }

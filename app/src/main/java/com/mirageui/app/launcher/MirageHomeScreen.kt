@@ -1,6 +1,7 @@
 package com.mirageui.app.launcher
 
 import android.content.Intent
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,6 +108,7 @@ fun MirageHomeScreen(
 
     var allApps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(appsRepository.getPinnedPackages()) }
+    var hiddenPackages by remember { mutableStateOf(appsRepository.getHiddenPackages()) }
     var customDockPackages by remember { mutableStateOf(appsRepository.getDockPackages()) }
     var searchQuery by remember { mutableStateOf("") }
     var spotlightOpen by remember { mutableStateOf(false) }
@@ -166,11 +169,10 @@ fun MirageHomeScreen(
     val dockApps = remember(allApps, customDockPackages) {
         appsRepository.pickSmartDockApps(allApps, customDockPackages)
     }
-    val orderedApps = remember(allApps, pinnedPackages, dockApps) {
-        appsRepository.sortForIosHomePages(allApps, pinnedPackages, dockApps)
+    val orderedApps = remember(allApps, pinnedPackages, hiddenPackages, dockApps) {
+        appsRepository.sortForIosHomePages(allApps, pinnedPackages, hiddenPackages, dockApps)
     }
 
-    // 5 Pages: Page 0 = Today View, Page 1 = Main Home (default), Page 2 = Page 2, Page 3 = Page 3, Page 4 = App Library
     val page1Apps = remember(orderedApps) { orderedApps.take(12) }
     val page2Apps = remember(orderedApps) { orderedApps.drop(12).take(20) }
     val page3Apps = remember(orderedApps) { orderedApps.drop(32).take(20) }
@@ -185,8 +187,10 @@ fun MirageHomeScreen(
         }
     }
 
-    val timeText = remember(nowMillis) {
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis))
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+    val timeText = remember(nowMillis, is24Hour) {
+        val pattern = if (is24Hour) "HH:mm" else "h:mm"
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(nowMillis))
     }
     val dateShortText = remember(nowMillis) {
         SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(nowMillis))
@@ -201,7 +205,6 @@ fun MirageHomeScreen(
 
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF030712)) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Animated iPhone 17 Pro Max Flowing Liquid Glass Wallpaper
                 Ios17LiquidWallpaper(
                     themeId = themeState.activeTheme.id,
                     wallpaperStyle = appearance.wallpaperStyle
@@ -213,7 +216,6 @@ fun MirageHomeScreen(
                         .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Authentic iPhone 17 Pro Max Status Bar + Integrated Dynamic Island / Edit Mode Header
                     IPhone17StatusBarWithIsland(
                         timeText = timeText,
                         telemetry = telemetry,
@@ -259,7 +261,6 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // 5-Page iPhone 17 Pro Max Pager (Today View <-> Home <-> Pages <-> App Library)
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -338,6 +339,10 @@ fun MirageHomeScreen(
                                                 nowMillis = nowMillis,
                                                 appearance = appearance,
                                                 jiggle = jiggleMode,
+                                                onRemoveFromHome = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    hiddenPackages = appsRepository.hideFromHome(app.packageName)
+                                                },
                                                 onClick = {
                                                     if (jiggleMode) {
                                                         selectedAppMenu = app
@@ -373,6 +378,10 @@ fun MirageHomeScreen(
                                             nowMillis = nowMillis,
                                             appearance = appearance,
                                             jiggle = jiggleMode,
+                                            onRemoveFromHome = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                hiddenPackages = appsRepository.hideFromHome(app.packageName)
+                                            },
                                             onClick = {
                                                 if (jiggleMode) selectedAppMenu = app
                                                 else LauncherSystemHelper.launchApp(context, app)
@@ -387,7 +396,6 @@ fun MirageHomeScreen(
                             }
 
                             else -> {
-                                // Last Page: Authentic iOS App Library with 2x2 Glass Category Folders
                                 IosAppLibraryPage(
                                     allApps = allApps,
                                     searchQuery = searchQuery,
@@ -407,7 +415,6 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // iPhone Centered Search Pill + Page Dots + Edit Quick Pill
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -452,12 +459,10 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Floating iPhone 17 Pro Max Liquid Glass Dock
                     Ios17FloatingDock(
                         dockApps = dockApps,
                         nowMillis = nowMillis,
                         appearance = appearance,
-                        jiggle = jiggleMode,
                         onLaunch = { app ->
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             LauncherSystemHelper.launchApp(context, app)
@@ -471,7 +476,6 @@ fun MirageHomeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // iOS Home Indicator Bar
                     Box(
                         modifier = Modifier
                             .width(138.dp)
@@ -482,7 +486,6 @@ fun MirageHomeScreen(
                     Spacer(Modifier.height(4.dp))
                 }
 
-                // Transparent tap-outside dismiss scrim for Expanded Dynamic Island
                 if (islandExpanded) {
                     Box(
                         modifier = Modifier
@@ -495,7 +498,6 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // Expanded iOS App Library Category Folder Overlay
                 expandedFolder?.let { folder ->
                     Box(
                         modifier = Modifier
@@ -553,7 +555,6 @@ fun MirageHomeScreen(
                     }
                 }
 
-                // iOS Spotlight Search Overlay
                 AnimatedVisibility(
                     visible = spotlightOpen,
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
@@ -578,7 +579,6 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // Interactive iPhone 17 Pro Max Control Center Overlay
                 AnimatedVisibility(
                     visible = controlCenterOpen,
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
@@ -628,7 +628,6 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // iOS 18 / iOS 26 Customize Home Screen Bottom Sheet
                 AnimatedVisibility(
                     visible = customizeOpen,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
@@ -641,7 +640,6 @@ fun MirageHomeScreen(
                     )
                 }
 
-                // Interactive iPhone 17 Pro Max Lock Screen Overlay
                 AnimatedVisibility(
                     visible = lockScreenOpen,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 3 }),
@@ -672,10 +670,10 @@ fun MirageHomeScreen(
             }
         }
 
-        // Long-press iOS Context Menu
         selectedAppMenu?.let { app ->
             val displayName = IosIconPackMapper.resolveDisplayName(app)
             val isPinned = app.packageName in pinnedPackages
+            val isHidden = app.packageName in hiddenPackages
             val isInDock = app.packageName in customDockPackages
             AlertDialog(
                 onDismissRequest = { selectedAppMenu = null },
@@ -689,6 +687,7 @@ fun MirageHomeScreen(
                         Spacer(Modifier.height(4.dp))
                         TextButton(onClick = {
                             pinnedPackages = appsRepository.togglePinnedPackage(app.packageName)
+                            if (isHidden) hiddenPackages = appsRepository.unhideFromHome(app.packageName)
                             selectedAppMenu = null
                         }) {
                             Text(
@@ -704,6 +703,20 @@ fun MirageHomeScreen(
                             Text(
                                 text = if (isInDock) "Remove from Dock" else "Add to Liquid Glass Dock",
                                 color = tokens.accentSecondary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(onClick = {
+                            hiddenPackages = if (isHidden) {
+                                appsRepository.unhideFromHome(app.packageName)
+                            } else {
+                                appsRepository.hideFromHome(app.packageName)
+                            }
+                            selectedAppMenu = null
+                        }) {
+                            Text(
+                                text = if (isHidden) "Restore to Home Screen" else "Remove from Home Screen",
+                                color = Color(0xFFFF6B6B),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -949,6 +962,7 @@ fun Ios17AppIconTile(
     nowMillis: Long,
     appearance: LauncherAppearanceConfig,
     jiggle: Boolean,
+    onRemoveFromHome: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -981,12 +995,35 @@ fun Ios17AppIconTile(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Ios17SquircleIcon(
-            app = app,
-            nowMillis = nowMillis,
-            appearance = appearance,
-            sizeDp = iconSizeDp
-        )
+        Box {
+            Ios17SquircleIcon(
+                app = app,
+                nowMillis = nowMillis,
+                appearance = appearance,
+                sizeDp = iconSizeDp
+            )
+            if (jiggle && onRemoveFromHome != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = (-5).dp, y = (-5).dp)
+                        .size(21.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xE6E5E7EB))
+                        .border(0.6.dp, Color.White, CircleShape)
+                        .clickable { onRemoveFromHome() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "-",
+                        color = Color(0xFF111827),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Black,
+                        lineHeight = 14.sp
+                    )
+                }
+            }
+        }
         if (!appearance.largeIcons) {
             Spacer(Modifier.height(5.dp))
             IosIconLabel(displayName)
@@ -1002,7 +1039,7 @@ fun Ios17SquircleIcon(
     sizeDp: Int
 ) {
     val tokens = MirageTheme.tokens
-    val squircle = RoundedCornerShape((sizeDp * 0.255f).dp)
+    val squircle = AppleSquircleShape(cornerRatio = 0.225f)
     val mappedKind = remember(app.packageName, app.label) {
         IosIconPackMapper.matchKind(app.packageName, app.label)
     }
@@ -1081,7 +1118,6 @@ fun Ios17SquircleIcon(
             )
         }
 
-        // iOS 26 Liquid Glass Specular Rim Overlay
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1126,12 +1162,11 @@ private fun Ios17FloatingDock(
     dockApps: List<LaunchableApp>,
     nowMillis: Long,
     appearance: LauncherAppearanceConfig,
-    jiggle: Boolean,
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dockShape = RoundedCornerShape(34.dp)
+    val dockShape = AppleSquircleShape(cornerRadius = 34.dp)
     val iconSize = if (appearance.largeIcons) 66 else 62
     Row(
         modifier = modifier

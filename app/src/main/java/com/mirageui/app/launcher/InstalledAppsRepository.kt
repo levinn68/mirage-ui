@@ -12,11 +12,14 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.KeyEvent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,8 @@ data class DeviceTelemetry(
     val batteryPct: Int = -1,
     val isCharging: Boolean = false,
     val ramUsedPct: Int = 0,
-    val storageUsedPct: Int = 0
+    val storageUsedPct: Int = 0,
+    val isMusicPlaying: Boolean = false
 )
 
 object LauncherSystemHelper {
@@ -58,10 +62,6 @@ object LauncherSystemHelper {
         if (!safeStart(context, panelIntent)) {
             safeStart(context, Intent(Settings.ACTION_WIFI_SETTINGS))
         }
-    }
-
-    fun openWifiSettings(context: Context) {
-        openInternetPanel(context)
     }
 
     fun openBluetoothSettings(context: Context) {
@@ -99,6 +99,16 @@ object LauncherSystemHelper {
         val match = allApps.firstOrNull { IosIconPackMapper.matchKind(it.packageName, it.label) == kind }
             ?: return false
         return launchApp(context, match)
+    }
+
+    fun sendMediaKey(context: Context, keyCode: Int) {
+        try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val eventTime = SystemClock.uptimeMillis()
+            am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0))
+            am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0))
+        } catch (_: Exception) {
+        }
     }
 
     fun setFlashlight(context: Context, enable: Boolean): Boolean {
@@ -160,11 +170,19 @@ object LauncherSystemHelper {
             0
         }
 
+        val isMusicPlaying = try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            am?.isMusicActive == true
+        } catch (_: Exception) {
+            false
+        }
+
         return DeviceTelemetry(
             batteryPct = batteryPct,
             isCharging = isCharging,
             ramUsedPct = ramUsedPct,
-            storageUsedPct = storageUsedPct
+            storageUsedPct = storageUsedPct,
+            isMusicPlaying = isMusicPlaying
         )
     }
 
@@ -223,6 +241,24 @@ class InstalledAppsRepository(context: Context) {
         return updated
     }
 
+    fun getHiddenPackages(): Set<String> {
+        return prefs.getStringSet(KEY_HIDDEN_PACKAGES, emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun hideFromHome(packageName: String): Set<String> {
+        val updated = getHiddenPackages().toMutableSet()
+        updated.add(packageName)
+        prefs.edit().putStringSet(KEY_HIDDEN_PACKAGES, updated).apply()
+        return updated
+    }
+
+    fun unhideFromHome(packageName: String): Set<String> {
+        val updated = getHiddenPackages().toMutableSet()
+        updated.remove(packageName)
+        prefs.edit().putStringSet(KEY_HIDDEN_PACKAGES, updated).apply()
+        return updated
+    }
+
     fun getDockPackages(): List<String> {
         val raw = prefs.getString(KEY_DOCK_PACKAGES, null).orEmpty()
         return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4)
@@ -236,7 +272,6 @@ class InstalledAppsRepository(context: Context) {
             if (current.size >= 4) current.removeAt(0)
             current.add(packageName)
         }
-        prefs.edit().putStringSet(KEY_PINNED_PACKAGES, getPinnedPackages()).apply()
         prefs.edit().putString(KEY_DOCK_PACKAGES, current.joinToString(",")).apply()
         return current
     }
@@ -272,10 +307,11 @@ class InstalledAppsRepository(context: Context) {
     fun sortForIosHomePages(
         allApps: List<LaunchableApp>,
         pinned: Set<String>,
+        hidden: Set<String>,
         dockApps: List<LaunchableApp>
     ): List<LaunchableApp> {
         val dockPkgs = dockApps.map { it.packageName }.toSet()
-        val remaining = allApps.filter { it.packageName !in dockPkgs }
+        val remaining = allApps.filter { it.packageName !in dockPkgs && it.packageName !in hidden }
         val priorityKeywords = listOf(
             "camera", "photos", "gallery", "calendar", "clock", "deskclock",
             "calculator", "vending", "settings", "gmail", "maps", "files",
@@ -322,6 +358,7 @@ class InstalledAppsRepository(context: Context) {
     private companion object {
         const val PREFS_NAME = "mirage_launcher_prefs"
         const val KEY_PINNED_PACKAGES = "pinned_packages"
+        const val KEY_HIDDEN_PACKAGES = "hidden_packages"
         const val KEY_DOCK_PACKAGES = "dock_packages"
     }
 }
