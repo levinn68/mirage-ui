@@ -339,6 +339,7 @@ fun MirageHomeScreen(
                                                 nowMillis = nowMillis,
                                                 appearance = appearance,
                                                 jiggle = jiggleMode,
+                                                themeId = themeState.activeTheme.id,
                                                 onRemoveFromHome = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     hiddenPackages = appsRepository.hideFromHome(app.packageName)
@@ -378,6 +379,7 @@ fun MirageHomeScreen(
                                             nowMillis = nowMillis,
                                             appearance = appearance,
                                             jiggle = jiggleMode,
+                                            themeId = themeState.activeTheme.id,
                                             onRemoveFromHome = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 hiddenPackages = appsRepository.hideFromHome(app.packageName)
@@ -463,6 +465,7 @@ fun MirageHomeScreen(
                         dockApps = dockApps,
                         nowMillis = nowMillis,
                         appearance = appearance,
+                        themeId = themeState.activeTheme.id,
                         onLaunch = { app ->
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             LauncherSystemHelper.launchApp(context, app)
@@ -543,6 +546,7 @@ fun MirageHomeScreen(
                                         nowMillis = nowMillis,
                                         appearance = appearance,
                                         jiggle = false,
+                                        themeId = themeState.activeTheme.id,
                                         onClick = {
                                             expandedFolder = null
                                             LauncherSystemHelper.launchApp(context, app)
@@ -566,6 +570,7 @@ fun MirageHomeScreen(
                         apps = filteredApps,
                         appearance = appearance,
                         nowMillis = nowMillis,
+                        themeId = themeState.activeTheme.id,
                         onLaunch = { app ->
                             LauncherSystemHelper.launchApp(context, app)
                             spotlightOpen = false
@@ -962,6 +967,7 @@ fun Ios17AppIconTile(
     nowMillis: Long,
     appearance: LauncherAppearanceConfig,
     jiggle: Boolean,
+    themeId: String = "",
     onRemoveFromHome: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -1000,7 +1006,8 @@ fun Ios17AppIconTile(
                 app = app,
                 nowMillis = nowMillis,
                 appearance = appearance,
-                sizeDp = iconSizeDp
+                sizeDp = iconSizeDp,
+                themeId = themeId
             )
             if (jiggle && onRemoveFromHome != null) {
                 Box(
@@ -1036,10 +1043,15 @@ fun Ios17SquircleIcon(
     app: LaunchableApp,
     nowMillis: Long,
     appearance: LauncherAppearanceConfig,
-    sizeDp: Int
+    sizeDp: Int,
+    themeId: String = ""
 ) {
+    val context = LocalContext.current
     val tokens = MirageTheme.tokens
     val squircle = AppleSquircleShape(cornerRatio = 0.225f)
+    val packIcon = remember(themeId, app.packageName) {
+        if (themeId == "obsidian-glass") ObsidianGlassAssetPack.loadIcon(context, app.packageName) else null
+    }
     val mappedKind = remember(app.packageName, app.label) {
         IosIconPackMapper.matchKind(app.packageName, app.label)
     }
@@ -1076,7 +1088,15 @@ fun Ios17SquircleIcon(
                 else Color(0xFF141824)
             )
     ) {
-        if (mappedKind != null) {
+        if (packIcon != null) {
+            Image(
+                bitmap = packIcon,
+                contentDescription = app.label,
+                contentScale = ContentScale.Crop,
+                colorFilter = colorFilter,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (mappedKind != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1162,6 +1182,7 @@ private fun Ios17FloatingDock(
     dockApps: List<LaunchableApp>,
     nowMillis: Long,
     appearance: LauncherAppearanceConfig,
+    themeId: String = "",
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     modifier: Modifier = Modifier
@@ -1207,7 +1228,8 @@ private fun Ios17FloatingDock(
                     app = app,
                     nowMillis = nowMillis,
                     appearance = appearance,
-                    sizeDp = iconSize
+                    sizeDp = iconSize,
+                    themeId = themeId
                 )
             }
         }
@@ -1221,6 +1243,7 @@ private fun Ios17SpotlightOverlay(
     apps: List<LaunchableApp>,
     appearance: LauncherAppearanceConfig,
     nowMillis: Long,
+    themeId: String = "",
     onLaunch: (LaunchableApp) -> Unit,
     onLongClick: (LaunchableApp) -> Unit,
     onClose: () -> Unit
@@ -1283,6 +1306,7 @@ private fun Ios17SpotlightOverlay(
                     nowMillis = nowMillis,
                     appearance = appearance,
                     jiggle = false,
+                    themeId = themeId,
                     onClick = { onLaunch(app) },
                     onLongClick = { onLongClick(app) }
                 )

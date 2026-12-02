@@ -16,6 +16,7 @@ object BuiltInPresets {
         name = "Liquid Glass",
         description = "Obsidian glass with silver reflections and subtle violet-cyan accents.",
         toneTag = "Default",
+        category = "Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_liquid_glass",
@@ -43,6 +44,7 @@ object BuiltInPresets {
         name = "Obsidian Cyan",
         description = "Deep oceanic obsidian glass highlighted with crisp crystalline cyan.",
         toneTag = "Cool tone",
+        category = "Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_obsidian_cyan",
@@ -70,6 +72,7 @@ object BuiltInPresets {
         name = "Violet Pulse",
         description = "Luminous obsidian glass infused with ambient violet and magenta tones.",
         toneTag = "Violet",
+        category = "Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_violet_pulse",
@@ -92,7 +95,35 @@ object BuiltInPresets {
         )
     )
 
-    val all: List<ThemeDefinition> = listOf(LiquidGlass, ObsidianCyan, VioletPulse)
+    val ObsidianGlass = ThemeDefinition(
+        id = "obsidian-glass",
+        name = "Obsidian Glass",
+        description = "Smoked obsidian glass with silver specular bevels and monochrome slate depth.",
+        toneTag = "Smoked Glass",
+        category = "Obsidian Glass",
+        schemaVersion = ThemeSchemaVersion.CURRENT,
+        isBuiltIn = true,
+        previewAsset = "preset_obsidian_glass",
+        tokens = ThemeTokens(
+            background = 0xFF07080AL,
+            surface = 0xCC181B20L,
+            surfaceElevated = 0xE6242830L,
+            opaqueFallbackSurface = 0xFF111318L,
+            textPrimary = 0xFFFAFAFAL,
+            textSecondary = 0xFF919191L,
+            borderSubtle = 0x59FFFFFFL,
+            highlight = 0x66E2E8F0L,
+            accentPrimary = 0xFFE2E8F0L,
+            accentSecondary = 0xFFBDFA00L,
+            success = 0xFF34D399L,
+            warning = 0xFFFBBF24L,
+            error = 0xFFF87171L,
+            focus = 0xFFCBD5E1L,
+            scrim = 0xB3030406L
+        )
+    )
+
+    val all: List<ThemeDefinition> = listOf(LiquidGlass, ObsidianCyan, VioletPulse, ObsidianGlass)
 }
 
 interface ThemeCatalog {

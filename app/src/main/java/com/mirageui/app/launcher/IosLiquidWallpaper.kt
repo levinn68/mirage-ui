@@ -7,20 +7,27 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import com.mirageui.app.theme.ui.MirageTheme
 
 /**
  * Animated procedural iPhone 17 Pro Max (iOS 26 Liquid Glass) flowing titanium & glass wallpaper.
- * Supports 6 signature Apple-inspired palettes plus automatic Theme Engine synchronization.
+ * Supports signature Apple-inspired palettes, automatic Theme Engine synchronization,
+ * and selectable Obsidian Glass wallpaper rendering.
  */
 @Composable
 fun Ios17LiquidWallpaper(
@@ -28,7 +35,32 @@ fun Ios17LiquidWallpaper(
     wallpaperStyle: IosWallpaperStyle = IosWallpaperStyle.THEME_SYNC,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val tokens = MirageTheme.tokens
+    val useObsidianAsset = wallpaperStyle == IosWallpaperStyle.OBSIDIAN_GLASS ||
+        (themeId == "obsidian-glass" && wallpaperStyle == IosWallpaperStyle.THEME_SYNC)
+
+    val obsidianWallpaper = remember(useObsidianAsset) {
+        if (useObsidianAsset) ObsidianGlassAssetPack.loadWallpaper(context) else null
+    }
+
+    if (obsidianWallpaper != null) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Image(
+                bitmap = obsidianWallpaper,
+                contentDescription = "Obsidian Glass Wallpaper",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.22f))
+            )
+        }
+        return
+    }
+
     val transition = rememberInfiniteTransition(label = "liquidWallpaperBreath")
     val drift by transition.animateFloat(
         initialValue = -0.04f,
@@ -44,6 +76,7 @@ fun Ios17LiquidWallpaper(
         when (themeId) {
             "obsidian-cyan" -> IosWallpaperStyle.GLACIAL_CYAN
             "violet-pulse" -> IosWallpaperStyle.COSMIC_VIOLET
+            "obsidian-glass" -> IosWallpaperStyle.OBSIDIAN_CHROME
             else -> IosWallpaperStyle.SAPPHIRE_GLASS
         }
     } else {
@@ -79,6 +112,7 @@ fun Ios17LiquidWallpaper(
             Color(0xFF047857),
             Color(0xFFD1FAE5)
         )
+        IosWallpaperStyle.OBSIDIAN_GLASS,
         IosWallpaperStyle.OBSIDIAN_CHROME -> listOf(
             Color(0xFF050608),
             Color(0xFF94A3B8),

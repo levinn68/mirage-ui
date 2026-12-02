@@ -52,6 +52,7 @@ data class ThemeDefinition(
     val name: String,
     val description: String,
     val toneTag: String,
+    val category: String = "Liquid Glass",
     val schemaVersion: Int = ThemeSchemaVersion.CURRENT,
     val isBuiltIn: Boolean = true,
     val previewAsset: String? = null,
