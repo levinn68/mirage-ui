@@ -63,7 +63,7 @@ class ThemeEngineTest {
     }
 
     @Test
-    fun t002_catalogLoadsThreeUniqueBuiltInPresetsAndSkipsInvalidEntries() {
+    fun t002_catalogLoadsFourUniqueBuiltInPresetsAndSkipsInvalidEntries() {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val malformed = ThemeDefinition(
             id = "BAD ID WITH SPACES",
@@ -79,7 +79,7 @@ class ThemeEngineTest {
         )
 
         val themes = catalog.getThemes()
-        assertEquals(listOf("liquid-glass", "obsidian-cyan", "violet-pulse"), themes.map { it.id })
+        assertEquals(listOf("liquid-glass", "obsidian-cyan", "violet-pulse", "noire-obsidian-glass"), themes.map { it.id })
         assertTrue(diagnostics.events().any { it.code == ThemeDiagnosticCode.CATALOG_ITEM_SKIPPED })
     }
 
