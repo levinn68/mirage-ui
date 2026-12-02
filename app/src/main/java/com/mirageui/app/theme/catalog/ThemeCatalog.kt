@@ -92,7 +92,35 @@ object BuiltInPresets {
         )
     )
 
-    val all: List<ThemeDefinition> = listOf(LiquidGlass, ObsidianCyan, VioletPulse)
+
+    val NoireObsidianGlass = ThemeDefinition(
+        id = "noire-obsidian-glass",
+        name = "NOIRÉ · Obsidian Glass",
+        description = "Futuristic obsidian glass with layered midnight surfaces, ice-blue reflections, and restrained cyan light.",
+        toneTag = "Futuristic glass",
+        schemaVersion = ThemeSchemaVersion.CURRENT,
+        isBuiltIn = true,
+        previewAsset = "noire_obsidian_glass",
+        tokens = ThemeTokens(
+            background = 0xFF05080DL,
+            surface = 0xC7111B29L,
+            surfaceElevated = 0xB81B2B40L,
+            opaqueFallbackSurface = 0xFF0B121CL,
+            textPrimary = 0xFFF1F7FCL,
+            textSecondary = 0xFF91A6B9L,
+            borderSubtle = 0x3BB9E7FFL,
+            highlight = 0x55B9E7FFL,
+            accentPrimary = 0xFFB9E7FFL,
+            accentSecondary = 0xFF68D8F4L,
+            success = 0xFF58D6A5L,
+            warning = 0xFFFFC66DL,
+            error = 0xFFFF7885L,
+            focus = 0xFF9BE8FFL,
+            scrim = 0xD905080DL
+        )
+    )
+
+    val all: List<ThemeDefinition> = listOf(LiquidGlass, ObsidianCyan, VioletPulse, NoireObsidianGlass)
 }
 
 interface ThemeCatalog {
