@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.1.0",
+  "catalogVersion": "0.2.0",
   "styles": [
-    { "id": "liquid-glass", "name": "Liquid Glass", "inspiration": "iOS-inspired", "status": "planned" },
+    { "id": "liquid-glass", "name": "Liquid Glass", "inspiration": "iOS-inspired", "status": "available" },
+    { "id": "obsidian-glass", "name": "Obsidian Glass", "inspiration": "Smoked Frosted Glass · HyperOS-inspired", "status": "available" },
     { "id": "one-ui", "name": "One UI", "inspiration": "Samsung-inspired", "status": "planned" },
     { "id": "pixel-material", "name": "Pixel Material", "inspiration": "Google Pixel-inspired", "status": "planned" },
     { "id": "nothing", "name": "Nothing", "inspiration": "Nothing-inspired", "status": "planned" },
