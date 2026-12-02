@@ -13,7 +13,7 @@
     "publishedAt": null
   },
   "themes": {
-    "catalogVersion": "0.1.0",
+    "catalogVersion": "0.2.0",
     "catalogUrl": "https://raw.githubusercontent.com/levinn68/mirage-ui/main/themes/catalog.json"
   }
 }
