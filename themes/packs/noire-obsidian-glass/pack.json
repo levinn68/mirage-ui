@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "noire-obsidian-glass",
+  "product": "NOIRÉ",
+  "edition": "Obsidian Glass",
+  "visualDirection": "Futuristic glass",
+  "status": "integrated-beta",
+  "android": {
+    "minSdk": 29,
+    "maxTestedSdk": 35,
+    "rootRequired": false
+  },
+  "theme": {
+    "presetId": "noire-obsidian-glass",
+    "tokens": "tokens.json",
+    "previewAssetKey": "noire_obsidian_glass"
+  },
+  "source": {
+    "name": "OX G4",
+    "creator": "Oxfury",
+    "format": "MIUI/HyperOS MTZ",
+    "sourceUiVersion": 17,
+    "sourceArchive": "OX+G4.mtz"
+  },
+  "assets": {
+    "iconPngCount": 642,
+    "wallpapers": [
+      "default_wallpaper.jpg",
+      "default_lock_wallpaper.jpg"
+    ],
+    "previewDirectory": "previews/",
+    "iconsDirectory": "icons/"
+  },
+  "portability": {
+    "supported": [
+      "in-app theme colors",
+      "MIRAGE launcher theme tokens",
+      "wallpaper selection when bundled/imported",
+      "icon mapping when bundled/imported"
+    ],
+    "unsupported": [
+      "replacing OEM secure lock screen",
+      "replacing system notification shade",
+      "replacing OEM control center globally"
+    ]
+  },
+  "notes": "The theme preset and catalog entry are integrated. The original binary icon and wallpaper payload remains in the separate NOIRE-Obsidian-Glass-Alpha02 source archive and must be copied into this pack directory before a self-contained repository release."
+}
