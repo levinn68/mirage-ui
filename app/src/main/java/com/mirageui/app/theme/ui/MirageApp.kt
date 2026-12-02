@@ -312,14 +312,25 @@ private fun ThemeStudioSection(
     if (state.themes.isEmpty()) {
         EmptyThemeCatalog()
     } else {
-        state.themes.forEach { preset ->
-            ThemePresetCard(
-                theme = preset,
-                isActive = preset.id == state.activeTheme.id,
-                isSelected = preset.id == state.selectedThemeId,
-                isDefault = preset.id == BuiltInPresets.DEFAULT_THEME_ID,
-                onSelect = { onSelectTheme(preset.id) }
+        val groupedThemes = remember(state.themes) { state.themes.groupBy { it.category } }
+        groupedThemes.forEach { (categoryName, presets) ->
+            Text(
+                text = "CATEGORY · ${categoryName.uppercase()}",
+                color = tokens.accentSecondary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                modifier = Modifier.padding(top = 6.dp)
             )
+            presets.forEach { preset ->
+                ThemePresetCard(
+                    theme = preset,
+                    isActive = preset.id == state.activeTheme.id,
+                    isSelected = preset.id == state.selectedThemeId,
+                    isDefault = preset.id == BuiltInPresets.DEFAULT_THEME_ID,
+                    onSelect = { onSelectTheme(preset.id) }
+                )
+            }
         }
     }
 
