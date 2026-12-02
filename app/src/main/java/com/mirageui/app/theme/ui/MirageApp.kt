@@ -1,9 +1,15 @@
 package com.mirageui.app.theme.ui
 
 import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +35,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,7 +47,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mirageui.app.BuildConfig
+import com.mirageui.app.launcher.DynamicIslandConfig
 import com.mirageui.app.launcher.Ios17LiquidWallpaper
+import com.mirageui.app.launcher.IosIconStyle
+import com.mirageui.app.launcher.IosWallpaperStyle
+import com.mirageui.app.launcher.LauncherAppearanceConfig
+import com.mirageui.app.launcher.LauncherAppearanceStore
 import com.mirageui.app.launcher.LauncherSystemHelper
 import com.mirageui.app.launcher.MirageHomeActivity
 import com.mirageui.app.theme.catalog.BuiltInPresets
@@ -57,8 +72,16 @@ import com.mirageui.app.theme.ui.components.ThemeTokenSwatches
 
 @Composable
 fun MirageApp(stateHolder: ThemeStateHolder) {
+    val context = LocalContext.current
     val state by stateHolder.uiState.collectAsState()
+    val appearanceStore = remember { LauncherAppearanceStore(context) }
+    var appearance by remember { mutableStateOf(appearanceStore.load()) }
     var showResetConfirm by remember { mutableStateOf(false) }
+
+    fun updateAppearance(next: LauncherAppearanceConfig) {
+        appearance = next
+        appearanceStore.save(next)
+    }
 
     MirageThemeProvider(tokens = state.activeTheme.tokens) {
         val tokens = MirageTheme.tokens
@@ -68,8 +91,10 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
             color = tokens.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Unified iPhone 17 Pro Max Liquid Glass Wallpaper behind Theme Studio
-                Ios17LiquidWallpaper(themeId = state.activeTheme.id)
+                Ios17LiquidWallpaper(
+                    themeId = state.activeTheme.id,
+                    wallpaperStyle = appearance.wallpaperStyle
+                )
 
                 Column(
                     modifier = Modifier
@@ -80,7 +105,7 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                 ) {
                     GlassTopBar(
                         versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug"),
-                        subtitle = "iOS 26 Liquid Glass · Launcher"
+                        subtitle = "Universal Android Personalization"
                     )
                     Spacer(Modifier.height(14.dp))
 
@@ -100,6 +125,7 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                         when (state.activeTab) {
                             MirageTab.OVERVIEW -> HomeOverviewSection(
                                 state = state,
+                                appearance = appearance,
                                 onOpenStudio = { stateHolder.selectTab(MirageTab.STUDIO) }
                             )
                             MirageTab.STUDIO -> ThemeStudioSection(
@@ -107,6 +133,16 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                                 onSelectTheme = stateHolder::selectTheme,
                                 onApplyTheme = stateHolder::applySelectedTheme,
                                 onRetryApply = stateHolder::retryApply
+                            )
+                            MirageTab.CUSTOMIZE -> CustomizeSection(
+                                appearance = appearance,
+                                onUpdate = ::updateAppearance
+                            )
+                            MirageTab.ISLAND -> DynamicIslandSection(
+                                config = appearance.dynamicIsland,
+                                onUpdate = { nextIsland ->
+                                    updateAppearance(appearance.copy(dynamicIsland = nextIsland))
+                                }
                             )
                             MirageTab.SETTINGS -> ThemeSettingsSection(
                                 state = state,
@@ -147,7 +183,7 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                 },
                 text = {
                     Text(
-                        text = "This will switch the active theme from ${state.activeTheme.name} back to Liquid Glass and save it on this device."
+                        text = "This will switch the active style from ${state.activeTheme.name} back to Liquid Glass and save it on this device."
                     )
                 },
                 confirmButton = {
@@ -157,7 +193,7 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                             stateHolder.resetToDefault()
                         }
                     ) {
-                        Text("Reset Theme", color = tokens.accentPrimary, fontWeight = FontWeight.Bold)
+                        Text("Reset Style", color = tokens.accentPrimary, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -189,7 +225,7 @@ private fun HomeLauncherActivationCard() {
 
     GlassSurfaceCard(accentBorder = tokens.accentSecondary.copy(alpha = 0.6f)) {
         Text(
-            text = "IPHONE 17 PRO MAX HOME LAUNCHER",
+            text = "UNIVERSAL HOME LAUNCHER",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -198,9 +234,9 @@ private fun HomeLauncherActivationCard() {
         Spacer(Modifier.height(6.dp))
         Text(
             text = if (isDefault) {
-                "MIRAGE Home Launcher is active as your default phone Home Screen."
+                "MIRAGE Universal Launcher is active as your default Home Screen."
             } else {
-                "Set MIRAGE UI as your default Home app so your phone's Home Screen, Dynamic Island, iOS icons, dock, and Control Center stay active."
+                "Set MIRAGE UI as your default Home app to switch freely between Obsidian Glass, Liquid Glass, and future OS styles without installing separate launchers."
             },
             color = tokens.textSecondary,
             fontSize = 13.sp,
@@ -208,7 +244,7 @@ private fun HomeLauncherActivationCard() {
         )
         Spacer(Modifier.height(12.dp))
         PrimaryGlassButton(
-            label = if (isDefault) "Change Default Home App" else "Set as Phone Home Launcher",
+            label = if (isDefault) "Change Default Home App" else "Set as Default Home Launcher",
             enabled = true,
             loading = false,
             onClick = { LauncherSystemHelper.openHomeLauncherPicker(context) }
@@ -234,13 +270,14 @@ private fun HomeLauncherActivationCard() {
 @Composable
 private fun HomeOverviewSection(
     state: ThemeUiState,
+    appearance: LauncherAppearanceConfig,
     onOpenStudio: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
 
     GlassSurfaceCard(accentBorder = tokens.accentSecondary.copy(alpha = 0.55f)) {
         Text(
-            text = "FULL LIQUID GLASS ECOSYSTEM",
+            text = "ONE PLATFORM · MULTIPLE STYLES",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -248,7 +285,7 @@ private fun HomeOverviewSection(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Your device.\nYour atmosphere.",
+            text = "One MIRAGE.\nAll Android.",
             color = tokens.textPrimary,
             fontSize = 30.sp,
             lineHeight = 35.sp,
@@ -256,7 +293,7 @@ private fun HomeOverviewSection(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Every MIRAGE surface—including MIRAGE Home Launcher—consumes one canonical semantic theme state, persisted locally with zero root access.",
+            text = "Ready-to-use free Android theme styles (Obsidian Glass, iOS Liquid Glass, and more) in one universal launcher—no root required.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
@@ -272,11 +309,23 @@ private fun HomeOverviewSection(
 
     GlassSurfaceCard {
         Text(
-            text = "ACTIVE SEMANTIC TOKENS",
+            text = "DEVICE COMPATIBILITY",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "${Build.MANUFACTURER.uppercase()} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            color = tokens.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Dynamic Island: ${if (appearance.dynamicIsland.enabled) "ON" else "OFF (Independent)"} · Wallpaper: ${appearance.wallpaperStyle.label}",
+            color = tokens.textSecondary,
+            fontSize = 12.sp
         )
         Spacer(Modifier.height(12.dp))
         ThemeTokenSwatches()
@@ -296,13 +345,13 @@ private fun ThemeStudioSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = "Theme Studio",
+            text = "Style Catalog",
             color = tokens.textPrimary,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Tap a preset to preview safely. Active theme changes across Theme Studio and MIRAGE Home Launcher when you press Apply.",
+            text = "Pilih kategori tema siap pakai di bawah. Tiap style punya layout Home Screen, ikon, wallpaper, Lock Screen, dan Control Center sendiri.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 19.sp
@@ -361,6 +410,208 @@ private fun ThemeStudioSection(
 }
 
 @Composable
+private fun CustomizeSection(
+    appearance: LauncherAppearanceConfig,
+    onUpdate: (LauncherAppearanceConfig) -> Unit
+) {
+    val tokens = MirageTheme.tokens
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "Customize",
+            color = tokens.textPrimary,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Atur wallpaper, gaya ikon, dan ukuran ikon langsung dari MIRAGE UI.",
+            color = tokens.textSecondary,
+            fontSize = 13.sp
+        )
+    }
+
+    GlassSurfaceCard {
+        Text(
+            text = "WALLPAPER PRESET",
+            color = tokens.accentSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IosWallpaperStyle.entries.forEach { style ->
+                val active = appearance.wallpaperStyle == style
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (active) tokens.accentPrimary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, if (active) tokens.accentPrimary else tokens.borderSubtle, RoundedCornerShape(16.dp))
+                        .clickable { onUpdate(appearance.copy(wallpaperStyle = style)) }
+                        .padding(horizontal = 13.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = style.label,
+                        color = tokens.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+
+    GlassSurfaceCard {
+        Text(
+            text = "ICON TREATMENT",
+            color = tokens.accentSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IosIconStyle.entries.forEach { style ->
+                val active = appearance.iconStyle == style
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) tokens.accentPrimary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, if (active) tokens.accentPrimary else tokens.borderSubtle, RoundedCornerShape(14.dp))
+                        .clickable { onUpdate(appearance.copy(iconStyle = style)) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = style.label,
+                        color = tokens.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Large Icons (Hide Labels)", color = tokens.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Enlarge icons cleanly without text labels.", color = tokens.textSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = appearance.largeIcons,
+                onCheckedChange = { onUpdate(appearance.copy(largeIcons = it)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DynamicIslandSection(
+    config: DynamicIslandConfig,
+    onUpdate: (DynamicIslandConfig) -> Unit
+) {
+    val tokens = MirageTheme.tokens
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "Dynamic Island",
+            color = tokens.textPrimary,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Independen dari Style & Launcher. Mengganti tema tidak akan mereset pengaturan Dynamic Island.",
+            color = tokens.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+    }
+
+    GlassSurfaceCard(accentBorder = if (config.enabled) tokens.success.copy(alpha = 0.6f) else tokens.borderSubtle) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Enable Dynamic Island", color = tokens.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (config.enabled) "Active on MIRAGE Home Launcher" else "Off by default (PRD 5.4)",
+                    color = tokens.textSecondary,
+                    fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = config.enabled,
+                onCheckedChange = { onUpdate(config.copy(enabled = it)) }
+            )
+        }
+    }
+
+    GlassSurfaceCard {
+        Text(
+            text = "ACTIVITY SOURCES",
+            color = tokens.accentSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        IslandToggleRow("Media Activity", "Show equalizer when audio is playing", config.mediaActivity) {
+            onUpdate(config.copy(mediaActivity = it))
+        }
+        IslandToggleRow("Timer Activity", "Show live countdown pills", config.timerActivity) {
+            onUpdate(config.copy(timerActivity = it))
+        }
+        IslandToggleRow("Call Activity", "Show active call status", config.callActivity) {
+            onUpdate(config.copy(callActivity = it))
+        }
+        IslandToggleRow("Notification Activity", "Opt-in notification banners", config.notificationActivity) {
+            onUpdate(config.copy(notificationActivity = it))
+        }
+        IslandToggleRow("Compact Mode", "Keep capsule minimal when idle", config.compactMode) {
+            onUpdate(config.copy(compactMode = it))
+        }
+    }
+}
+
+@Composable
+private fun IslandToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val tokens = MirageTheme.tokens
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = tokens.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = tokens.textSecondary, fontSize = 11.5.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
 private fun ThemeSettingsSection(
     state: ThemeUiState,
     onRequestReset: () -> Unit,
@@ -405,7 +656,7 @@ private fun ThemeSettingsSection(
             fontSize = 12.sp
         )
         Text(
-            text = "Active Theme ID: ${state.activeTheme.id} (Schema v${state.activeTheme.schemaVersion})",
+            text = "Active Style ID: ${state.activeTheme.id} (Schema v${state.activeTheme.schemaVersion})",
             color = tokens.textSecondary,
             fontSize = 12.sp
         )

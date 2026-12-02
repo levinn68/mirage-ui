@@ -124,6 +124,9 @@ fun MirageHomeScreen(
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var telemetry by remember { mutableStateOf(LauncherSystemHelper.readTelemetry(context)) }
 
+    val isObsidianGlass = themeState.activeTheme.id == "obsidian-glass"
+    val showDynamicIsland = appearance.dynamicIsland.enabled || !isObsidianGlass
+
     fun updateAppearance(next: LauncherAppearanceConfig) {
         appearance = next
         appearanceStore.save(next)
@@ -193,7 +196,7 @@ fun MirageHomeScreen(
         SimpleDateFormat(pattern, Locale.getDefault()).format(Date(nowMillis))
     }
     val dateShortText = remember(nowMillis) {
-        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(nowMillis))
+        SimpleDateFormat("EEE, MMM dd", Locale.getDefault()).format(Date(nowMillis))
     }
     val isDaytime = remember(nowMillis) {
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -224,6 +227,7 @@ fun MirageHomeScreen(
                         jiggleMode = jiggleMode,
                         activeTheme = themeState.activeTheme,
                         themes = themeState.themes,
+                        showDynamicIsland = showDynamicIsland,
                         onToggleIsland = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             islandExpanded = !islandExpanded
@@ -294,37 +298,49 @@ fun MirageHomeScreen(
                                         .padding(horizontal = 20.dp),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        IosWeatherClockWidget(
+                                    if (isObsidianGlass) {
+                                        // Authentic OX+G4 HyperOS Home Header: centered date + large clock + frosted search bar
+                                        ObsidianGlassHomeHeader(
+                                            dateText = dateShortText,
                                             timeText = timeText,
-                                            dateShortText = dateShortText,
-                                            isDaytime = isDaytime,
-                                            themeName = themeState.activeTheme.name,
-                                            hideLabel = appearance.largeIcons,
-                                            onClick = {
+                                            onOpenClock = {
                                                 LauncherSystemHelper.launchByKind(context, allApps, IosAppIconKind.CLOCK)
                                             },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                jiggleMode = true
-                                            },
-                                            modifier = Modifier.weight(1f)
+                                            onOpenSearch = { spotlightOpen = true }
                                         )
-                                        IosFourRingTelemetryWidget(
-                                            telemetry = telemetry,
-                                            hideLabel = appearance.largeIcons,
-                                            onOpenControlCenter = { controlCenterOpen = true },
-                                            onOpenThemeStudio = {
-                                                context.startActivity(
-                                                    Intent(context, MainActivity::class.java)
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            IosWeatherClockWidget(
+                                                timeText = timeText,
+                                                dateShortText = dateShortText,
+                                                isDaytime = isDaytime,
+                                                themeName = themeState.activeTheme.name,
+                                                hideLabel = appearance.largeIcons,
+                                                onClick = {
+                                                    LauncherSystemHelper.launchByKind(context, allApps, IosAppIconKind.CLOCK)
+                                                },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    jiggleMode = true
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IosFourRingTelemetryWidget(
+                                                telemetry = telemetry,
+                                                hideLabel = appearance.largeIcons,
+                                                onOpenControlCenter = { controlCenterOpen = true },
+                                                onOpenThemeStudio = {
+                                                    context.startActivity(
+                                                        Intent(context, MainActivity::class.java)
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
 
                                     LazyVerticalGrid(
@@ -424,7 +440,7 @@ fun MirageHomeScreen(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.20f))
+                                .background(if (isObsidianGlass) Color(0x8814161A) else Color.White.copy(alpha = 0.20f))
                                 .border(0.8.dp, Color.White.copy(alpha = 0.42f), CircleShape)
                                 .clickable { spotlightOpen = true }
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -447,7 +463,7 @@ fun MirageHomeScreen(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
+                                .background(if (isObsidianGlass) Color(0x8814161A) else Color.White.copy(alpha = 0.16f))
                                 .border(0.8.dp, Color.White.copy(alpha = 0.32f), CircleShape)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -676,7 +692,7 @@ fun MirageHomeScreen(
         }
 
         selectedAppMenu?.let { app ->
-            val displayName = IosIconPackMapper.resolveDisplayName(app)
+            val displayName = if (isObsidianGlass) app.label else IosIconPackMapper.resolveDisplayName(app)
             val isPinned = app.packageName in pinnedPackages
             val isHidden = app.packageName in hiddenPackages
             val isInDock = app.packageName in customDockPackages
@@ -706,7 +722,7 @@ fun MirageHomeScreen(
                             selectedAppMenu = null
                         }) {
                             Text(
-                                text = if (isInDock) "Remove from Dock" else "Add to Liquid Glass Dock",
+                                text = if (isInDock) "Remove from Dock" else "Add to Floating Dock",
                                 color = tokens.accentSecondary,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -751,6 +767,66 @@ fun MirageHomeScreen(
                         Text("Close", color = Color.White.copy(alpha = 0.65f))
                     }
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ObsidianGlassHomeHeader(
+    dateText: String,
+    timeText: String,
+    onOpenClock: () -> Unit,
+    onOpenSearch: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier.clickable { onOpenClock() },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = dateText,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = timeText,
+                color = Color.White,
+                fontSize = 62.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-1.5).sp
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xD9E5E7EB))
+                .border(0.8.dp, Color.White.copy(alpha = 0.70f), RoundedCornerShape(24.dp))
+                .clickable { onOpenSearch() }
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Search apps...",
+                color = Color(0xFF374151),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "G",
+                color = Color(0xFF1F2937),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -972,8 +1048,9 @@ fun Ios17AppIconTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val displayName = remember(app.packageName, app.label) {
-        IosIconPackMapper.resolveDisplayName(app)
+    val isObsidianGlass = themeId == "obsidian-glass"
+    val displayName = remember(app.packageName, app.label, isObsidianGlass) {
+        if (isObsidianGlass) app.label else IosIconPackMapper.resolveDisplayName(app)
     }
     val jiggleAngle = if (jiggle) {
         val infinite = rememberInfiniteTransition(label = "jiggle")
@@ -1048,12 +1125,13 @@ fun Ios17SquircleIcon(
 ) {
     val context = LocalContext.current
     val tokens = MirageTheme.tokens
+    val isObsidianGlass = themeId == "obsidian-glass"
     val squircle = AppleSquircleShape(cornerRatio = 0.225f)
-    val packIcon = remember(themeId, app.packageName) {
-        if (themeId == "obsidian-glass") ObsidianGlassAssetPack.loadIcon(context, app.packageName) else null
+    val packIcon = remember(themeId, app.packageName, app.label) {
+        if (isObsidianGlass) ObsidianGlassAssetPack.loadIcon(context, app.packageName, app.label) else null
     }
-    val mappedKind = remember(app.packageName, app.label) {
-        IosIconPackMapper.matchKind(app.packageName, app.label)
+    val mappedKind = remember(app.packageName, app.label, isObsidianGlass) {
+        if (isObsidianGlass) null else IosIconPackMapper.matchKind(app.packageName, app.label)
     }
 
     val colorFilter = remember(appearance.iconStyle, tokens.accentPrimary) {
@@ -1084,8 +1162,11 @@ fun Ios17SquircleIcon(
             .size(sizeDp.dp)
             .clip(squircle)
             .background(
-                if (appearance.iconStyle == IosIconStyle.CLEAR_GLASS) Color.White.copy(alpha = 0.16f)
-                else Color(0xFF141824)
+                when {
+                    isObsidianGlass -> Color(0xB3101216)
+                    appearance.iconStyle == IosIconStyle.CLEAR_GLASS -> Color.White.copy(alpha = 0.16f)
+                    else -> Color(0xFF141824)
+                }
             )
     ) {
         if (packIcon != null) {
@@ -1122,7 +1203,7 @@ fun Ios17SquircleIcon(
                 Box(Modifier.fillMaxSize().background(tokens.accentPrimary.copy(alpha = 0.34f)))
             }
         } else {
-            val cropScale = if (app.isAdaptive) 1.06f else 1.28f
+            val cropScale = if (isObsidianGlass) 0.84f else if (app.isAdaptive) 1.06f else 1.28f
             Image(
                 bitmap = app.icon,
                 contentDescription = app.label,
@@ -1133,21 +1214,32 @@ fun Ios17SquircleIcon(
                     .graphicsLayer(
                         scaleX = cropScale,
                         scaleY = cropScale,
-                        alpha = if (appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 0.78f else 1f
+                        alpha = if (appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 0.78f else 0.92f
                     )
             )
+            if (isObsidianGlass) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.28f))
+                            )
+                        )
+                )
+            }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .border(
-                    width = if (appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 1.2.dp else 0.9.dp,
+                    width = if (isObsidianGlass || appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 1.15.dp else 0.9.dp,
                     brush = Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = if (appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 0.80f else 0.62f),
+                            Color.White.copy(alpha = if (isObsidianGlass || appearance.iconStyle == IosIconStyle.CLEAR_GLASS) 0.78f else 0.62f),
                             Color.White.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.30f)
+                            Color.White.copy(alpha = 0.34f)
                         )
                     ),
                     shape = squircle
@@ -1187,6 +1279,7 @@ private fun Ios17FloatingDock(
     onLongClick: (LaunchableApp) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isObsidianGlass = themeId == "obsidian-glass"
     val dockShape = AppleSquircleShape(cornerRadius = 34.dp)
     val iconSize = if (appearance.largeIcons) 66 else 62
     Row(
@@ -1195,12 +1288,11 @@ private fun Ios17FloatingDock(
             .height(94.dp)
             .clip(dockShape)
             .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.25f),
-                        Color.White.copy(alpha = 0.13f)
-                    )
-                )
+                if (isObsidianGlass) {
+                    Brush.linearGradient(listOf(Color(0xA614161A), Color(0x8C0B0C0E)))
+                } else {
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.13f)))
+                }
             )
             .border(
                 width = 1.dp,
@@ -1287,7 +1379,7 @@ private fun Ios17SpotlightOverlay(
         }
 
         Text(
-            text = if (query.isBlank()) "SIRI SUGGESTIONS" else "APPLICATIONS (${apps.size})",
+            text = if (query.isBlank()) "SUGGESTED APPS" else "APPLICATIONS (${apps.size})",
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

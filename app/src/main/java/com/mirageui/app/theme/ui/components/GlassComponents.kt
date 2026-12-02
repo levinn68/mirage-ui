@@ -67,9 +67,6 @@ import com.mirageui.app.theme.ui.MirageTheme
 import com.mirageui.app.theme.ui.MirageThemeProvider
 import com.mirageui.app.theme.ui.ThemeTokenResolver
 
-/**
- * Full Liquid Glass Material Level 1/2 container consuming semantic theme tokens only.
- */
 @Composable
 fun GlassSurfaceCard(
     modifier: Modifier = Modifier,
@@ -183,7 +180,7 @@ fun ActiveThemeSummary(
         accentBorder = tokens.accentPrimary.copy(alpha = 0.6f)
     ) {
         Text(
-            text = "ACTIVE THEME",
+            text = "ACTIVE STYLE · ${activeTheme.category.uppercase()}",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -230,7 +227,7 @@ fun ActiveThemeSummary(
         if (onOpenStudio != null) {
             Spacer(Modifier.height(14.dp))
             PrimaryGlassButton(
-                label = "Open Theme Studio",
+                label = "Browse Theme Styles",
                 enabled = true,
                 loading = false,
                 onClick = onOpenStudio
@@ -349,10 +346,6 @@ fun ThemePresetCard(
     }
 }
 
-/**
- * Real-component preview rendered inside its own scoped [MirageThemeProvider]
- * so previewing never mutates the active app-wide theme (MTH-010, MTH-011, MTH-012).
- */
 @Composable
 fun ThemePreviewSurface(
     selectedTheme: ThemeDefinition,
@@ -414,13 +407,13 @@ fun ThemePreviewSurface(
                 ) {
                     Column {
                         Text(
-                            text = "MIRAGE Surface",
+                            text = selectedTheme.name,
                             color = preview.textPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Translucent depth · Semantic tokens",
+                            text = "${selectedTheme.category} · Universal Android",
                             color = preview.textSecondary,
                             fontSize = 11.sp
                         )
@@ -566,12 +559,12 @@ fun ApplyStatusMessage(
     val (statusTitle, statusBody, accentColor) = when (applyState) {
         is ApplyState.Idle -> Triple(
             "STATUS · READY",
-            "Active theme on this device: $activeThemeName",
+            "Active style on this device: $activeThemeName",
             tokens.accentSecondary
         )
         is ApplyState.Applying -> Triple(
             "STATUS · APPLYING",
-            "Validating and saving theme configuration to device storage...",
+            "Validating and saving style configuration to device storage...",
             tokens.warning
         )
         is ApplyState.Success -> Triple(
@@ -642,7 +635,7 @@ fun ResetThemeRow(
     val tokens = MirageTheme.tokens
     GlassSurfaceCard(modifier = modifier) {
         Text(
-            text = "RESET THEME",
+            text = "RESET STYLE",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -719,7 +712,7 @@ fun ThemeLoadError(
 }
 
 /**
- * iOS 26 Liquid Glass V2 floating pill navigation bar with sliding specular lens
+ * Liquid Glass V2 floating pill navigation bar (5 PRD tabs) with sliding specular lens
  * and horizontal drag-to-switch support.
  */
 @Composable
@@ -738,7 +731,7 @@ fun GlassBottomNavBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(68.dp)
+            .height(66.dp)
             .clip(barShape)
             .background(tokens.opaqueFallbackSurface.copy(alpha = 0.72f))
             .background(
@@ -789,7 +782,6 @@ fun GlassBottomNavBar(
             label = "liquidGlassLensOffset"
         )
 
-        // Sliding Liquid Glass refractive lens pill
         Box(
             modifier = Modifier
                 .offset(x = lensOffset)
@@ -822,14 +814,13 @@ fun GlassBottomNavBar(
             tabs.forEach { tab ->
                 val selected = tab == activeTab
                 val scale by animateFloatAsState(
-                    targetValue = if (selected) 1.07f else 0.96f,
+                    targetValue = if (selected) 1.07f else 0.95f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium
                     ),
                     label = "tabScale_${tab.name}"
                 )
-                val tint = if (selected) tokens.accentPrimary else tokens.textSecondary
 
                 Column(
                     modifier = Modifier
@@ -851,13 +842,14 @@ fun GlassBottomNavBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    LiquidNavIcon(tab = tab, tint = if (selected) Color.White else tint)
-                    Spacer(Modifier.height(3.dp))
+                    LiquidNavIcon(tab = tab, tint = if (selected) Color.White else tokens.textSecondary)
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = tab.label,
                         color = if (selected) Color.White else tokens.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        fontSize = 9.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
                     )
                 }
             }
@@ -870,10 +862,10 @@ private fun LiquidNavIcon(
     tab: MirageTab,
     tint: Color
 ) {
-    Canvas(modifier = Modifier.size(18.dp)) {
+    Canvas(modifier = Modifier.size(17.dp)) {
         val w = size.width
         val h = size.height
-        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (tab) {
             MirageTab.OVERVIEW -> {
                 val house = Path().apply {
@@ -897,6 +889,20 @@ private fun LiquidNavIcon(
                 drawRoundRect(tint, Offset(gap, h * 0.12f), Size(r, r), CornerRadius(4f), style = stroke)
                 drawRoundRect(tint, Offset(w * 0.12f, gap), Size(r, r), CornerRadius(4f), style = stroke)
                 drawRoundRect(tint, Offset(gap, gap), Size(r, r), CornerRadius(4f), style = stroke)
+            }
+            MirageTab.CUSTOMIZE -> {
+                drawCircle(tint, radius = w * 0.38f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                drawCircle(tint, radius = w * 0.12f, center = Offset(w * 0.50f, h * 0.50f))
+            }
+            MirageTab.ISLAND -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.10f, h * 0.28f),
+                    size = Size(w * 0.80f, h * 0.44f),
+                    cornerRadius = CornerRadius(h * 0.22f),
+                    style = stroke
+                )
+                drawCircle(tint, radius = w * 0.08f, center = Offset(w * 0.72f, h * 0.50f))
             }
             MirageTab.SETTINGS -> {
                 drawLine(tint, Offset(w * 0.14f, h * 0.30f), Offset(w * 0.86f, h * 0.30f), stroke.width, StrokeCap.Round)

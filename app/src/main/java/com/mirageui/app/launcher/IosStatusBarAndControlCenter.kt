@@ -110,12 +110,6 @@ fun IosGlassSurface(
     )
 }
 
-/**
- * Authentic iPhone 17 Pro Max Status Bar + Dynamic Island:
- * - Swipe down on left/center opens iOS Notification / Lock Screen.
- * - Swipe down on top-right opens iOS Control Center.
- * - Shows live music equalizer bars inside Dynamic Island when audio is active.
- */
 @Composable
 fun IPhone17StatusBarWithIsland(
     timeText: String,
@@ -125,6 +119,7 @@ fun IPhone17StatusBarWithIsland(
     jiggleMode: Boolean,
     activeTheme: ThemeDefinition,
     themes: List<ThemeDefinition>,
+    showDynamicIsland: Boolean = true,
     onToggleIsland: () -> Unit,
     onSelectThemeQuick: (String) -> Unit,
     onOpenControlCenter: () -> Unit,
@@ -177,7 +172,6 @@ fun IPhone17StatusBarWithIsland(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left zone: swipe down opens Notification/Lock Screen
                 Box(
                     modifier = Modifier
                         .width(68.dp)
@@ -207,14 +201,17 @@ fun IPhone17StatusBarWithIsland(
                     )
                 }
 
-                CompactDynamicIsland(
-                    liveBannerText = liveBannerText,
-                    isCharging = telemetry.isCharging,
-                    isMusicPlaying = telemetry.isMusicPlaying,
-                    onClick = onToggleIsland
-                )
+                if (showDynamicIsland) {
+                    CompactDynamicIsland(
+                        liveBannerText = liveBannerText,
+                        isCharging = telemetry.isCharging,
+                        isMusicPlaying = telemetry.isMusicPlaying,
+                        onClick = onToggleIsland
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
 
-                // Right zone: swipe down or tap opens Control Center
                 Column(
                     modifier = Modifier
                         .width(82.dp)
@@ -437,7 +434,7 @@ private fun ExpandedDynamicIsland(
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("iOS 26 Liquid Glass", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("MIRAGE Dynamic Island", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "${activeTheme.name} · ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "Ready"}" +
                             if (telemetry.isCharging) " ⚡" else "",
@@ -494,7 +491,7 @@ private fun ExpandedDynamicIsland(
             IslandPillAction("Control", IosBlueColor, onOpenControlCenter, Modifier.weight(1f))
             IslandPillAction("Customize", Color.White.copy(alpha = 0.18f), onOpenCustomize, Modifier.weight(1f))
             IslandPillAction("Lock", Color.White.copy(alpha = 0.18f), onOpenLockScreen, Modifier.weight(1f))
-            IslandPillAction("Studio", Color.White.copy(alpha = 0.18f), onOpenThemeStudio, Modifier.weight(1f))
+            IslandPillAction("Styles", Color.White.copy(alpha = 0.18f), onOpenThemeStudio, Modifier.weight(1f))
         }
     }
 }
@@ -596,8 +593,10 @@ private enum class CcGlyph {
 }
 
 /**
- * Authentic iPhone 17 Pro Max (iOS 26 Liquid Glass) Control Center with vector glyphs,
- * real Media Now Playing controls, Flashlight, Brightness & Volume sliders, and Theme Switcher.
+ * Style-aware Control Center:
+ * - Obsidian Glass: Authentic OX+G4 HyperOS smoked-glass Control Center (2 wide connectivity pills,
+ *   Media card + vertical Brightness/Volume pills, Hub bar, circular smoked-glass toggles).
+ * - Liquid Glass: Authentic iOS 26 Control Center.
  */
 @Composable
 fun IPhone17ControlCenterOverlay(
@@ -620,6 +619,7 @@ fun IPhone17ControlCenterOverlay(
 ) {
     val context = LocalContext.current
     val tokens = MirageTheme.tokens
+    val isObsidianGlass = activeTheme.id == "obsidian-glass"
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
     val maxVol = remember { audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15 }
     var volumeFrac by remember {
@@ -627,6 +627,222 @@ fun IPhone17ControlCenterOverlay(
         mutableFloatStateOf((current.toFloat() / maxVol).coerceIn(0f, 1f))
     }
     var brightnessFrac by remember { mutableFloatStateOf(0.72f) }
+
+    if (isObsidianGlass) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xE80B0C0E))
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Obsidian Glass", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0x6622252A))
+                        .border(0.9.dp, Color.White.copy(alpha = 0.40f), CircleShape)
+                        .clickable { onClose() }
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                ) {
+                    Text("Close", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            // Row 1: Wide HyperOS Connectivity Pills (Wi-Fi frosted light + Mobile Data smoked dark)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(70.dp)
+                        .clip(RoundedCornerShape(35.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xD9D4D8DF), Color(0xBF9CA3AF))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(35.dp))
+                        .clickable { onOpenInternet() }
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column {
+                        Text("Wi-Fi", color = Color(0xFF111318), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Connected", color = Color(0xFF374151), fontSize = 11.sp)
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(70.dp)
+                        .clip(RoundedCornerShape(35.dp))
+                        .background(Color(0x991C1F24))
+                        .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(35.dp))
+                        .clickable { onOpenInternet() }
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column {
+                        Text("Mobile data", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Network", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    }
+                }
+            }
+
+            // Row 2: Media Card + 2 Vertical Sliders (Brightness & Volume)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Color(0x991A1D22))
+                        .border(1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(30.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = if (telemetry.isMusicPlaying) "Now playing" else "Not playing",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${Build.MODEL ?: "Android"} · ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "--"}",
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MediaKeyButton("<<") { LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+                        MediaKeyButton(if (telemetry.isMusicPlaying) "||" else ">", primary = true) {
+                            LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        }
+                        MediaKeyButton(">>") { LauncherSystemHelper.sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    VerticalIosGlassSlider(
+                        isBrightness = true,
+                        fraction = brightnessFrac,
+                        onFractionChange = { next ->
+                            brightnessFrac = next
+                            val activity = context as? Activity
+                            activity?.window?.let { win ->
+                                val lp = win.attributes
+                                lp.screenBrightness = next.coerceIn(0.08f, 1f)
+                                win.attributes = lp
+                            }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    VerticalIosGlassSlider(
+                        isBrightness = false,
+                        fraction = volumeFrac,
+                        onFractionChange = { next ->
+                            volumeFrac = next
+                            val targetVol = (next * maxVol).toInt().coerceIn(0, maxVol)
+                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+            }
+
+            // Row 3: Wide Hub Bar (matching OX+G4 Smart Hub pill)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(Color(0x991C1F24))
+                    .border(1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(27.dp))
+                    .clickable { onOpenThemeStudio() }
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("MIRAGE Smart Hub", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Styles ->", color = Color(0xFFBDFA00), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            // Row 4: 4x2 Circular Smoked-Glass Quick Toggles
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    VectorControlCircle(CcGlyph.BLUETOOTH, Color(0x991C1F24), Color.White, onOpenBluetooth)
+                    VectorControlCircle(CcGlyph.AIRPLANE, Color(0x991C1F24), Color.White, onOpenAirplane)
+                    VectorControlCircle(
+                        CcGlyph.FLASHLIGHT,
+                        if (flashlightOn) Color.White else Color(0x991C1F24),
+                        if (flashlightOn) Color(0xFF111318) else Color.White,
+                        onToggleFlashlight
+                    )
+                    VectorControlCircle(CcGlyph.CAMERA, Color(0x991C1F24), Color.White) {
+                        onLaunchQuickTool(IosAppIconKind.CAMERA)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    VectorControlCircle(CcGlyph.CLOCK, Color(0x991C1F24), Color.White) {
+                        onLaunchQuickTool(IosAppIconKind.CLOCK)
+                    }
+                    VectorControlCircle(CcGlyph.CALCULATOR, Color(0x991C1F24), Color.White) {
+                        onLaunchQuickTool(IosAppIconKind.CALCULATOR)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x991C1F24))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                            .clickable { onOpenLockScreen() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Lock", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x991C1F24))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                            .clickable { onOpenCustomize() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -666,7 +882,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 1: 2x2 Vector Connectivity Cluster + Real Now Playing Media Card
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -693,7 +908,6 @@ fun IPhone17ControlCenterOverlay(
                 }
             }
 
-            // Real Media Now Playing Control Card
             IosGlassSurface(
                 modifier = Modifier
                     .weight(1f)
@@ -740,7 +954,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 2: Quick Tiles + Vector Brightness & Volume Glass Sliders
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -775,7 +988,7 @@ fun IPhone17ControlCenterOverlay(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Spacer(Modifier.weight(1f))
-                    Text("Theme Studio", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Style Catalog", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("RAM ${telemetry.ramUsedPct}% · Disk ${telemetry.storageUsedPct}%", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
                 }
@@ -818,7 +1031,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 3: Authentic Vector Quick Tools (Flashlight, Clock, Calculator, Camera)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -840,7 +1052,6 @@ fun IPhone17ControlCenterOverlay(
             }
         }
 
-        // Row 4: 1-Tap Liquid Glass Preset Switcher
         IosGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 28.dp,
@@ -851,7 +1062,7 @@ fun IPhone17ControlCenterOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("LIQUID GLASS PRESET", color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("MIRAGE STYLE PRESET", color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Display", color = IosBlueColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onOpenDisplay() })
                     Text("Sound", color = IosBlueColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onOpenSound() })
@@ -885,9 +1096,10 @@ fun IPhone17ControlCenterOverlay(
                         Text(
                             text = preset.name,
                             color = Color.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
                         )
                     }
                 }
