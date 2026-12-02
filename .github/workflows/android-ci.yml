@@ -12,11 +12,33 @@ permissions:
 
 jobs:
   debug-build:
-    name: Test & Build Debug APK
+    name: Rust Core + Android NDK + Debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Run Rust Core unit tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+
+      - name: Build Rust Core JNI libraries (arm64-v8a + x86_64)
+        run: |
+          NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-$(ls -d ${ANDROID_HOME}/ndk/* | tail -n 1)}}"
+          echo "Using Android NDK: $NDK_DIR"
+          ANDROID_NDK_HOME="$NDK_DIR" cargo ndk \
+            -t arm64-v8a \
+            -t x86_64 \
+            -o app/src/main/jniLibs \
+            build --release --manifest-path rust/Cargo.toml -p mirage-jni
+          ls -lh app/src/main/jniLibs/arm64-v8a/ app/src/main/jniLibs/x86_64/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -29,26 +51,26 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      - name: Run unit tests
+      - name: Run Android unit tests
         run: gradle :app:testDebugUnitTest
 
-      - name: Build debug APK
+      - name: Build Universal Debug APK
         run: gradle :app:assembleDebug
 
       - name: Prepare versioned APK & checksum
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-1.1.0-debug.apk
-          ls -lh dist/mirage-ui-1.1.0-debug.apk
-          sha256sum dist/mirage-ui-1.1.0-debug.apk | tee dist/mirage-ui-1.1.0-debug.apk.sha256
+          cp app/build/outputs/apk/debug/app-debug.apk dist/mirage-ui-2.0.0-debug.apk
+          ls -lh dist/mirage-ui-2.0.0-debug.apk
+          sha256sum dist/mirage-ui-2.0.0-debug.apk | tee dist/mirage-ui-2.0.0-debug.apk.sha256
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mirage-ui-debug-apk
           path: |
-            dist/mirage-ui-1.1.0-debug.apk
-            dist/mirage-ui-1.1.0-debug.apk.sha256
+            dist/mirage-ui-2.0.0-debug.apk
+            dist/mirage-ui-2.0.0-debug.apk.sha256
           if-no-files-found: error
 
       - name: Upload unit test report
@@ -62,19 +84,17 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0-debug
-          name: MIRAGE UI v1.1.0 Debug (iOS 26 / iPhone 17 Pro Max Final Edition)
+          tag_name: v2.0.0-debug
+          name: MIRAGE UI v2.0.0 Debug (Rust Core + Obsidian Glass Style #1)
           prerelease: true
           make_latest: "true"
           body: |
-            Installable debug build of **MIRAGE UI v1.1.0** — Finalized **iPhone 17 Pro Max (iOS 26 Liquid Glass)** Style Edition.
+            Clean-slate **MIRAGE UI v2.0.0** rebuild powered by **Rust Core (JNI/NDK)** + **Kotlin Jetpack Compose**.
 
-            - **True Apple Continuous Squircle (`AppleSquircleShape`)**: Superellipse curvature (`n = 4.6`) across all icons, widgets, App Library folders, and floating Dock.
-            - **Split Top-Bar Gestures**: Swipe down on top-left/center for Lock/Notification view; swipe down on top-right for Control Center.
-            - **Dynamic Island Live Music Equalizer**: Animated equalizer bars automatically appear in the Dynamic Island when music is playing.
-            - **iOS 26 Vector Control Center + Real Now Playing Card**: Crisp vector glyphs (Airplane, Cellular, Wi-Fi, Bluetooth, Flashlight, Clock, Calculator, Camera, Sun/Volume sliders) plus Prev / Play-Pause / Next media controls.
-            - **Jiggle `-` Remove Badge**: Tap `-` in Edit mode (or use long-press menu) to remove/restore apps from Home Screen while keeping them in App Library.
-            - Tap `mirage-ui-1.1.0-debug.apk` below to download and install directly on Android.
+            - **Obsidian Glass (Style #1 Default)**: 100% faithful OX+G4 smoked glass theme adapted for all Android devices (642 bundled icons with universal OEM alias mapping, monochrome stone home & lock wallpapers, tall translucent lock-screen clock, HyperOS smoked-glass Control Center).
+            - **Liquid Glass V2 App UI/UX**: Floating specular lens 5-tab navigation (`Home`, `Styles`, `Customize`, `Island`, `Settings`) with fluid spring physics.
+            - **Independent Dynamic Island Engine**: Default OFF, decoupled from active style.
+            - **Persistent Universal Home Launcher**: Isolated task affinity + Back-press guard so the launcher stays alive.
           files: |
-            dist/mirage-ui-1.1.0-debug.apk
-            dist/mirage-ui-1.1.0-debug.apk.sha256
+            dist/mirage-ui-2.0.0-debug.apk
+            dist/mirage-ui-2.0.0-debug.apk.sha256

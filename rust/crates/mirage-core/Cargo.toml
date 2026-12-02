@@ -1,0 +1,11 @@
+[package]
+name = "mirage-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mirage-device = { path = "../mirage-device" }
+mirage-overlay = { path = "../mirage-overlay" }
+mirage-style = { path = "../mirage-style" }
+mirage-theme = { path = "../mirage-theme" }
+mirage-validation = { path = "../mirage-validation" }

@@ -1,0 +1,12 @@
+[package]
+name = "mirage-jni"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "mirage_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+mirage-core = { path = "../mirage-core" }

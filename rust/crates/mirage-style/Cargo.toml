@@ -1,0 +1,7 @@
+[package]
+name = "mirage-style"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mirage-theme = { path = "../mirage-theme" }

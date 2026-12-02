@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mirage-theme",
+    "crates/mirage-style",
+    "crates/mirage-device",
+    "crates/mirage-overlay",
+    "crates/mirage-validation",
+    "crates/mirage-core",
+    "crates/mirage-jni",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+license = "Proprietary"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
