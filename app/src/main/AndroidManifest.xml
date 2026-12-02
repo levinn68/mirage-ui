@@ -31,10 +31,13 @@
 
         <activity
             android:name=".launcher.MirageHomeActivity"
-            android:clearTaskOnLaunch="true"
+            android:alwaysRetainTaskState="true"
+            android:clearTaskOnLaunch="false"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
-            android:stateNotNeeded="true">
+            android:stateNotNeeded="true"
+            android:taskAffinity="com.mirageui.app.launcher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

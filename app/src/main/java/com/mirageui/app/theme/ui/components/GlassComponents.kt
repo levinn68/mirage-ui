@@ -1,17 +1,28 @@
 package com.mirageui.app.theme.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,11 +34,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -54,7 +78,7 @@ fun GlassSurfaceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = MirageTheme.tokens
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(26.dp)
     val baseFill = if (elevated) tokens.surfaceElevated else tokens.surface
     val borderColor = accentBorder ?: tokens.borderSubtle
 
@@ -62,11 +86,12 @@ fun GlassSurfaceCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(tokens.opaqueFallbackSurface)
+            .background(tokens.opaqueFallbackSurface.copy(alpha = 0.88f))
             .background(
-                Brush.linearGradient(
+                Brush.verticalGradient(
                     colors = listOf(
-                        baseFill,
+                        Color.White.copy(alpha = 0.08f),
+                        baseFill.copy(alpha = 0.82f),
                         tokens.opaqueFallbackSurface.copy(alpha = 0.94f)
                     )
                 )
@@ -75,8 +100,9 @@ fun GlassSurfaceCard(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        tokens.highlight.copy(alpha = 0.55f),
-                        borderColor
+                        Color.White.copy(alpha = 0.42f),
+                        borderColor,
+                        Color.White.copy(alpha = 0.14f)
                     )
                 ),
                 shape = shape
@@ -692,6 +718,10 @@ fun ThemeLoadError(
     }
 }
 
+/**
+ * iOS 26 Liquid Glass V2 floating pill navigation bar with sliding specular lens
+ * and horizontal drag-to-switch support.
+ */
 @Composable
 fun GlassBottomNavBar(
     activeTab: MirageTab,
@@ -699,48 +729,180 @@ fun GlassBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val tokens = MirageTheme.tokens
-    val barShape = RoundedCornerShape(24.dp)
-    Row(
+    val tabs = MirageTab.entries
+    val selectedIndex = tabs.indexOf(activeTab).coerceAtLeast(0)
+    val barShape = RoundedCornerShape(34.dp)
+    val lensShape = RoundedCornerShape(28.dp)
+    var dragAccumulatedPx by remember { mutableFloatStateOf(0f) }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .height(68.dp)
             .clip(barShape)
-            .background(tokens.opaqueFallbackSurface)
-            .background(tokens.surfaceElevated)
-            .border(1.dp, tokens.borderSubtle, barShape)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        MirageTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            val pillShape = RoundedCornerShape(18.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clip(pillShape)
-                    .background(
-                        if (selected) tokens.accentPrimary.copy(alpha = 0.22f) else Color.Transparent
+            .background(tokens.opaqueFallbackSurface.copy(alpha = 0.72f))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.14f),
+                        tokens.surfaceElevated.copy(alpha = 0.78f),
+                        tokens.opaqueFallbackSurface.copy(alpha = 0.88f)
                     )
-                    .border(
-                        width = if (selected) 1.dp else 0.dp,
-                        color = if (selected) tokens.accentPrimary else Color.Transparent,
-                        shape = pillShape
-                    )
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Tab
-                        contentDescription = tab.label
-                        stateDescription = if (selected) "Selected" else "Not selected"
-                    }
-                    .clickable { onSelectTab(tab) }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tab.label,
-                    color = if (selected) tokens.textPrimary else tokens.textSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        tokens.borderSubtle,
+                        Color.White.copy(alpha = 0.22f)
+                    )
+                ),
+                shape = barShape
+            )
+            .padding(5.dp)
+            .pointerInput(selectedIndex) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccumulatedPx = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragAccumulatedPx += dragAmount
+                        val tabWidthPx = size.width / tabs.size.toFloat()
+                        if (dragAccumulatedPx > tabWidthPx * 0.45f && selectedIndex < tabs.lastIndex) {
+                            onSelectTab(tabs[selectedIndex + 1])
+                            dragAccumulatedPx = 0f
+                        } else if (dragAccumulatedPx < -tabWidthPx * 0.45f && selectedIndex > 0) {
+                            onSelectTab(tabs[selectedIndex - 1])
+                            dragAccumulatedPx = 0f
+                        }
+                    }
+                )
+            }
+    ) {
+        val tabWidth = maxWidth / tabs.size
+        val lensOffset by animateDpAsState(
+            targetValue = tabWidth * selectedIndex,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "liquidGlassLensOffset"
+        )
+
+        // Sliding Liquid Glass refractive lens pill
+        Box(
+            modifier = Modifier
+                .offset(x = lensOffset)
+                .width(tabWidth)
+                .fillMaxHeight()
+                .clip(lensShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.34f),
+                            tokens.accentPrimary.copy(alpha = 0.26f),
+                            tokens.accentSecondary.copy(alpha = 0.16f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.2.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.85f),
+                            Color.White.copy(alpha = 0.20f),
+                            Color.White.copy(alpha = 0.52f)
+                        )
+                    ),
+                    shape = lensShape
+                )
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            tabs.forEach { tab ->
+                val selected = tab == activeTab
+                val scale by animateFloatAsState(
+                    targetValue = if (selected) 1.07f else 0.96f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "tabScale_${tab.name}"
+                )
+                val tint = if (selected) tokens.accentPrimary else tokens.textSecondary
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            contentDescription = tab.label
+                            stateDescription = if (selected) "Selected" else "Not selected"
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelectTab(tab) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    LiquidNavIcon(tab = tab, tint = if (selected) Color.White else tint)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = tab.label,
+                        color = if (selected) Color.White else tokens.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiquidNavIcon(
+    tab: MirageTab,
+    tint: Color
+) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        when (tab) {
+            MirageTab.OVERVIEW -> {
+                val house = Path().apply {
+                    moveTo(w * 0.14f, h * 0.46f)
+                    lineTo(w * 0.50f, h * 0.16f)
+                    lineTo(w * 0.86f, h * 0.46f)
+                    lineTo(w * 0.86f, h * 0.86f)
+                    lineTo(w * 0.62f, h * 0.86f)
+                    lineTo(w * 0.62f, h * 0.58f)
+                    lineTo(w * 0.38f, h * 0.58f)
+                    lineTo(w * 0.38f, h * 0.86f)
+                    lineTo(w * 0.14f, h * 0.86f)
+                    close()
+                }
+                drawPath(house, color = tint, style = stroke)
+            }
+            MirageTab.STUDIO -> {
+                val r = w * 0.34f
+                val gap = w * 0.54f
+                drawRoundRect(tint, Offset(w * 0.12f, h * 0.12f), Size(r, r), CornerRadius(4f), style = stroke)
+                drawRoundRect(tint, Offset(gap, h * 0.12f), Size(r, r), CornerRadius(4f), style = stroke)
+                drawRoundRect(tint, Offset(w * 0.12f, gap), Size(r, r), CornerRadius(4f), style = stroke)
+                drawRoundRect(tint, Offset(gap, gap), Size(r, r), CornerRadius(4f), style = stroke)
+            }
+            MirageTab.SETTINGS -> {
+                drawLine(tint, Offset(w * 0.14f, h * 0.30f), Offset(w * 0.86f, h * 0.30f), stroke.width, StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.11f, center = Offset(w * 0.36f, h * 0.30f))
+                drawLine(tint, Offset(w * 0.14f, h * 0.70f), Offset(w * 0.86f, h * 0.70f), stroke.width, StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.11f, center = Offset(w * 0.66f, h * 0.70f))
             }
         }
     }

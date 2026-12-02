@@ -1,8 +1,10 @@
 package com.mirageui.app.launcher
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
@@ -30,6 +32,16 @@ class MirageHomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         applyFullScreenIphoneStatusBarMode()
 
+        // Keep the launcher alive when Back is pressed at root level
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    // Intentional no-op: Home launcher should never exit on Back
+                }
+            }
+        )
+
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics = diagnostics)
         val repository = SharedPrefsThemeDataSource(context = applicationContext)
@@ -53,6 +65,13 @@ class MirageHomeActivity : ComponentActivity() {
                 resumeSignal = resumeSignal
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyFullScreenIphoneStatusBarMode()
+        resumeSignal.value = resumeSignal.value + 1
     }
 
     override fun onResume() {
