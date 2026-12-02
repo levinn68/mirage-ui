@@ -2,6 +2,7 @@ package com.mirageui.app.launcher
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,9 +48,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Interactive iPhone 17 Pro Max (iOS 26 Liquid Glass) Lock Screen with massive depth clock,
- * inline glass widgets, Liquid Glass notification stack, real Flashlight & Camera buttons,
- * and Swipe-Up-to-Unlock drag physics.
+ * Style-aware Lock Screen Overlay:
+ * - Obsidian Glass: Authentic OX+G4 tall vertically stretched frosted-glass clock over monochrome stone wallpaper.
+ * - Liquid Glass: iOS 26 depth clock, inline glass pills, notification stack, and swipe-up unlock.
  */
 @Composable
 fun Ios17LockScreenOverlay(
@@ -60,6 +63,8 @@ fun Ios17LockScreenOverlay(
     onOpenCamera: () -> Unit,
     onUnlock: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isObsidianGlass = activeTheme.id == "obsidian-glass"
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var notificationsVisible by remember { mutableStateOf(true) }
     val animatedOffsetY by animateFloatAsState(
@@ -71,8 +76,12 @@ fun Ios17LockScreenOverlay(
     val timeText = remember(nowMillis) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis))
     }
-    val fullDateText = remember(nowMillis) {
-        SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(nowMillis))
+    val fullDateText = remember(nowMillis, isObsidianGlass) {
+        val pattern = if (isObsidianGlass) "EEE, MMM d · yyyy" else "EEEE, d MMMM"
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(nowMillis))
+    }
+    val obsidianLockWp = remember(isObsidianGlass) {
+        if (isObsidianGlass) ObsidianGlassAssetPack.loadLockWallpaper(context) else null
     }
 
     Box(
@@ -97,10 +106,20 @@ fun Ios17LockScreenOverlay(
                 )
             }
     ) {
-        Ios17LiquidWallpaper(
-            themeId = activeTheme.id,
-            wallpaperStyle = wallpaperStyle
-        )
+        if (obsidianLockWp != null) {
+            Image(
+                bitmap = obsidianLockWp,
+                contentDescription = "Obsidian Glass Lock Wallpaper",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+        } else {
+            Ios17LiquidWallpaper(
+                themeId = activeTheme.id,
+                wallpaperStyle = wallpaperStyle
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -110,96 +129,121 @@ fun Ios17LockScreenOverlay(
                 .padding(horizontal = 22.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Dynamic Island Lock Pill
-            Box(
-                modifier = Modifier
-                    .width(126.dp)
-                    .height(34.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black)
-                    .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
+            if (isObsidianGlass) {
+                Spacer(Modifier.height(44.dp))
                 Text(
-                    text = "Face ID",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = fullDateText,
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
                 )
-            }
-
-            Spacer(Modifier.height(30.dp))
-
-            // iOS 26 Date Header
-            Text(
-                text = fullDateText,
-                color = Color.White.copy(alpha = 0.90f),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            // Massive iPhone 17 Pro Max Liquid Glass Depth Clock
-            Text(
-                text = timeText,
-                color = Color.White.copy(alpha = 0.95f),
-                fontSize = 94.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-3.5).sp,
-                lineHeight = 96.sp
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            // Inline Lock Screen Glass Widgets Row
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LockInlinePill("BAT ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "--"}")
-                LockInlinePill("RAM ${telemetry.ramUsedPct}%")
-                LockInlinePill(activeTheme.name)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            // Liquid Glass Notification Stack
-            if (notificationsVisible) {
-                IosGlassSurface(
+                Spacer(Modifier.height(14.dp))
+                // Authentic OX+G4 tall vertically stretched semi-transparent frosted glass clock
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { notificationsVisible = false },
-                    cornerRadius = 24.dp,
-                    contentPadding = PaddingValues(15.dp)
+                        .height(230.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "MIRAGE UI · iOS 26",
-                            color = Color.White.copy(alpha = 0.75f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "now",
-                            color = Color.White.copy(alpha = 0.55f),
-                            fontSize = 11.sp
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${activeTheme.name} Liquid Glass aktif di Home Screen. Tap untuk sembunyikan.",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
+                        text = timeText,
+                        color = Color.White.copy(alpha = 0.42f),
+                        fontSize = 108.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-2).sp,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = 0.82f
+                            scaleY = 1.92f
+                        }
                     )
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.weight(1f))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .width(126.dp)
+                        .height(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black)
+                        .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Face ID",
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(Modifier.height(30.dp))
+
+                Text(
+                    text = fullDateText,
+                    color = Color.White.copy(alpha = 0.90f),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    text = timeText,
+                    color = Color.White.copy(alpha = 0.95f),
+                    fontSize = 94.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-3.5).sp,
+                    lineHeight = 96.sp
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LockInlinePill("BAT ${if (telemetry.batteryPct >= 0) "${telemetry.batteryPct}%" else "--"}")
+                    LockInlinePill("RAM ${telemetry.ramUsedPct}%")
+                    LockInlinePill(activeTheme.name)
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                if (notificationsVisible) {
+                    IosGlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { notificationsVisible = false },
+                        cornerRadius = 24.dp,
+                        contentPadding = PaddingValues(15.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "MIRAGE UI · ${activeTheme.name}",
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "now",
+                                color = Color.White.copy(alpha = 0.55f),
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${activeTheme.name} aktif di Home Screen. Tap untuk sembunyikan.",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                    Spacer(Modifier.height(22.dp))
+                }
             }
 
-            // Bottom Lock Screen Quick Actions (Real Flashlight + Real Camera)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -213,7 +257,7 @@ fun Ios17LockScreenOverlay(
                         .clip(CircleShape)
                         .background(
                             if (flashlightOn) Color.White
-                            else Color.White.copy(alpha = 0.22f)
+                            else Color(0x6614161A)
                         )
                         .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
                         .clickable { onToggleFlashlight() },
@@ -239,7 +283,7 @@ fun Ios17LockScreenOverlay(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f))
+                        .background(Color(0x6614161A))
                         .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
                         .clickable { onOpenCamera() },
                     contentAlignment = Alignment.Center
@@ -255,13 +299,12 @@ fun Ios17LockScreenOverlay(
 
             Spacer(Modifier.height(14.dp))
 
-            // iOS Lock Screen Home Indicator
             Box(
                 modifier = Modifier
                     .width(142.dp)
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.90f))
+                    .background(Color.White.copy(alpha = 0.88f))
                     .clickable { onUnlock() }
             )
             Spacer(Modifier.height(4.dp))

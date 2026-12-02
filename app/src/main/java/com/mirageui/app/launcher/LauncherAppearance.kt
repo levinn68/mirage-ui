@@ -20,10 +20,20 @@ enum class IosWallpaperStyle(val label: String) {
     OBSIDIAN_CHROME("Obsidian Chrome")
 }
 
+data class DynamicIslandConfig(
+    val enabled: Boolean = false,
+    val mediaActivity: Boolean = true,
+    val timerActivity: Boolean = true,
+    val callActivity: Boolean = true,
+    val notificationActivity: Boolean = false,
+    val compactMode: Boolean = true
+)
+
 data class LauncherAppearanceConfig(
     val iconStyle: IosIconStyle = IosIconStyle.DEFAULT,
     val largeIcons: Boolean = false,
-    val wallpaperStyle: IosWallpaperStyle = IosWallpaperStyle.THEME_SYNC
+    val wallpaperStyle: IosWallpaperStyle = IosWallpaperStyle.THEME_SYNC,
+    val dynamicIsland: DynamicIslandConfig = DynamicIslandConfig()
 )
 
 class LauncherAppearanceStore(context: Context) {
@@ -37,10 +47,19 @@ class LauncherAppearanceStore(context: Context) {
         val wallName = prefs.getString(KEY_WALLPAPER_STYLE, IosWallpaperStyle.THEME_SYNC.name)
         val wallpaperStyle = IosWallpaperStyle.entries.firstOrNull { it.name == wallName }
             ?: IosWallpaperStyle.THEME_SYNC
+        val island = DynamicIslandConfig(
+            enabled = prefs.getBoolean(KEY_ISLAND_ENABLED, false),
+            mediaActivity = prefs.getBoolean(KEY_ISLAND_MEDIA, true),
+            timerActivity = prefs.getBoolean(KEY_ISLAND_TIMER, true),
+            callActivity = prefs.getBoolean(KEY_ISLAND_CALL, true),
+            notificationActivity = prefs.getBoolean(KEY_ISLAND_NOTIF, false),
+            compactMode = prefs.getBoolean(KEY_ISLAND_COMPACT, true)
+        )
         return LauncherAppearanceConfig(
             iconStyle = iconStyle,
             largeIcons = largeIcons,
-            wallpaperStyle = wallpaperStyle
+            wallpaperStyle = wallpaperStyle,
+            dynamicIsland = island
         )
     }
 
@@ -49,6 +68,12 @@ class LauncherAppearanceStore(context: Context) {
             .putString(KEY_ICON_STYLE, config.iconStyle.name)
             .putBoolean(KEY_LARGE_ICONS, config.largeIcons)
             .putString(KEY_WALLPAPER_STYLE, config.wallpaperStyle.name)
+            .putBoolean(KEY_ISLAND_ENABLED, config.dynamicIsland.enabled)
+            .putBoolean(KEY_ISLAND_MEDIA, config.dynamicIsland.mediaActivity)
+            .putBoolean(KEY_ISLAND_TIMER, config.dynamicIsland.timerActivity)
+            .putBoolean(KEY_ISLAND_CALL, config.dynamicIsland.callActivity)
+            .putBoolean(KEY_ISLAND_NOTIF, config.dynamicIsland.notificationActivity)
+            .putBoolean(KEY_ISLAND_COMPACT, config.dynamicIsland.compactMode)
             .apply()
     }
 
@@ -57,5 +82,11 @@ class LauncherAppearanceStore(context: Context) {
         const val KEY_ICON_STYLE = "icon_style"
         const val KEY_LARGE_ICONS = "large_icons"
         const val KEY_WALLPAPER_STYLE = "wallpaper_style"
+        const val KEY_ISLAND_ENABLED = "island_enabled"
+        const val KEY_ISLAND_MEDIA = "island_media"
+        const val KEY_ISLAND_TIMER = "island_timer"
+        const val KEY_ISLAND_CALL = "island_call"
+        const val KEY_ISLAND_NOTIF = "island_notif"
+        const val KEY_ISLAND_COMPACT = "island_compact"
     }
 }

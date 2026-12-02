@@ -16,7 +16,9 @@ import kotlinx.coroutines.launch
 
 enum class MirageTab(val label: String) {
     OVERVIEW("Home"),
-    STUDIO("Theme Studio"),
+    STUDIO("Styles"),
+    CUSTOMIZE("Customize"),
+    ISLAND("Island"),
     SETTINGS("Settings")
 }
 
@@ -122,9 +124,6 @@ class ThemeStateHolder(
         _uiState.update { it.copy(activeTab = tab, diagnostics = diagnostics.events()) }
     }
 
-    /**
-     * Preview-only selection (MTH-003 / MTH-012): never touches active theme or storage.
-     */
     fun selectTheme(themeId: String) {
         _uiState.update { state ->
             val nextApplyState = if (state.applyState is ApplyState.Applying) {
@@ -144,9 +143,6 @@ class ThemeStateHolder(
         applyThemeById(targetId)
     }
 
-    /**
-     * Explicit 1-tap apply used by Dynamic Island / Control Center quick theme switcher.
-     */
     fun applyThemeQuick(themeId: String) {
         selectTheme(themeId)
         applyThemeById(themeId)
