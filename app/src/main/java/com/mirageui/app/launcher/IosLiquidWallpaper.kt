@@ -44,6 +44,7 @@ fun Ios17LiquidWallpaper(
         when (themeId) {
             "obsidian-cyan" -> IosWallpaperStyle.GLACIAL_CYAN
             "violet-pulse" -> IosWallpaperStyle.COSMIC_VIOLET
+            "obsidian-glass" -> IosWallpaperStyle.OBSIDIAN_CHROME
             else -> IosWallpaperStyle.SAPPHIRE_GLASS
         }
     } else {
