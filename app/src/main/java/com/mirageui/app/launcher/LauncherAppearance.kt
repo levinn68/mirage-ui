@@ -11,6 +11,7 @@ enum class IosIconStyle(val label: String) {
 
 enum class IosWallpaperStyle(val label: String) {
     THEME_SYNC("Auto Sync"),
+    OBSIDIAN_GLASS("Obsidian Glass"),
     SAPPHIRE_GLASS("Sapphire 17"),
     DESERT_TITANIUM("Desert Titanium"),
     GLACIAL_CYAN("Glacial Cyan"),

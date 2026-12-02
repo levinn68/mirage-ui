@@ -26,8 +26,8 @@ import com.mirageui.app.theme.ui.MirageTheme
 
 /**
  * Animated procedural iPhone 17 Pro Max (iOS 26 Liquid Glass) flowing titanium & glass wallpaper.
- * Supports 6 signature Apple-inspired palettes plus automatic Theme Engine synchronization
- * and optional Obsidian Glass asset-pack wallpaper rendering.
+ * Supports signature Apple-inspired palettes, automatic Theme Engine synchronization,
+ * and selectable Obsidian Glass wallpaper rendering.
  */
 @Composable
 fun Ios17LiquidWallpaper(
@@ -37,12 +37,11 @@ fun Ios17LiquidWallpaper(
 ) {
     val context = LocalContext.current
     val tokens = MirageTheme.tokens
-    val obsidianWallpaper = remember(themeId, wallpaperStyle) {
-        if (themeId == "obsidian-glass" && wallpaperStyle == IosWallpaperStyle.THEME_SYNC) {
-            ObsidianGlassAssetPack.loadWallpaper(context)
-        } else {
-            null
-        }
+    val useObsidianAsset = wallpaperStyle == IosWallpaperStyle.OBSIDIAN_GLASS ||
+        (themeId == "obsidian-glass" && wallpaperStyle == IosWallpaperStyle.THEME_SYNC)
+
+    val obsidianWallpaper = remember(useObsidianAsset) {
+        if (useObsidianAsset) ObsidianGlassAssetPack.loadWallpaper(context) else null
     }
 
     if (obsidianWallpaper != null) {
@@ -113,6 +112,7 @@ fun Ios17LiquidWallpaper(
             Color(0xFF047857),
             Color(0xFFD1FAE5)
         )
+        IosWallpaperStyle.OBSIDIAN_GLASS,
         IosWallpaperStyle.OBSIDIAN_CHROME -> listOf(
             Color(0xFF050608),
             Color(0xFF94A3B8),
