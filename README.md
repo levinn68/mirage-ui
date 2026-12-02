@@ -57,6 +57,7 @@ Different moods. Different design languages. One place to explore them.
 | **ROG Gaming** | High-contrast details and performance-inspired aesthetics |
 | **Xperia inspired** | Refined, understated interface |
 | **MIRAGE Experimental** | Original concepts that go beyond familiar styles |
+| **NOIRÉ · Obsidian Glass** | Futuristic obsidian glass, ice-blue reflections and restrained cyan light |
 
 <div align="center">
   <img src="assets/style-universe.svg" alt="MIRAGE UI visual style universe" width="100%"/>
@@ -110,6 +111,7 @@ Different moods. Different design languages. One place to explore them.
 | Public repository and project foundation | Complete |
 | Initial Android application scaffold | Complete |
 | Style catalog and project documentation | Complete |
+| NOIRÉ Obsidian Glass theme preset integration | Integrated beta |
 | Debug-build CI workflow | Added, build result not yet verified here |
 | MIRAGE design system | Planned |
 | Main dashboard and navigation | Planned |
