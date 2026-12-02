@@ -84,6 +84,28 @@ class ThemeEngineTest {
     }
 
     @Test
+    fun noireObsidianGlassPresetIsValidAndCanBeAppliedAndRestored() = runTest {
+        val diagnostics = InMemoryThemeDiagnosticsLogger()
+        val catalog = BuiltInThemeCatalog(diagnostics)
+        val repo = FakeThemeRepository()
+        val manager = ThemeManager(catalog, repo, diagnostics)
+
+        val preset = catalog.findById("noire-obsidian-glass")
+        assertEquals("NOIRÉ · Obsidian Glass", preset?.name)
+        assertEquals(0xFF05080DL, preset?.tokens?.background)
+        assertEquals(0xFFB9E7FFL, preset?.tokens?.accentPrimary)
+
+        val applied = manager.applyTheme("noire-obsidian-glass")
+        assertTrue(applied is ApplyOutcome.Success)
+        assertEquals("noire-obsidian-glass", repo.stored?.activeThemeId)
+
+        val relaunched = ThemeManager(catalog, repo, InMemoryThemeDiagnosticsLogger())
+        val restored = relaunched.restoreActiveTheme()
+        assertTrue(restored is RestoreOutcome.Restored)
+        assertEquals("noire-obsidian-glass", relaunched.getActiveTheme().id)
+    }
+
+    @Test
     fun t003_and_t012_selectingThemeUpdatesPreviewOnlyWithoutMutatingActiveOrStorage() = runTest {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics)
