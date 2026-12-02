@@ -2,6 +2,13 @@ package com.mirageui.app.theme.ui
 
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mirageui.app.BuildConfig
+import com.mirageui.app.core.MirageRustBridge
 import com.mirageui.app.launcher.DynamicIslandConfig
 import com.mirageui.app.launcher.Ios17LiquidWallpaper
 import com.mirageui.app.launcher.IosIconStyle
@@ -105,59 +113,69 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                 ) {
                     GlassTopBar(
                         versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug"),
-                        subtitle = "Universal Android Personalization"
+                        subtitle = "Rust Core · Universal Android"
                     )
                     Spacer(Modifier.height(14.dp))
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        val restoreState = state.restoreState
-                        if (restoreState is RestoreState.Fallback &&
-                            restoreState.code != ThemeDiagnosticCode.RESTORE_FALLBACK_MISSING
+                    AnimatedContent(
+                        targetState = state.activeTab,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(220)))
+                                .togetherWith(fadeOut(tween(150)))
+                        },
+                        modifier = Modifier.weight(1f),
+                        label = "mirageTabTransition"
+                    ) { currentTab ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            ThemeLoadError(message = restoreState.reason)
-                        }
+                            val restoreState = state.restoreState
+                            if (restoreState is RestoreState.Fallback &&
+                                restoreState.code != ThemeDiagnosticCode.RESTORE_FALLBACK_MISSING
+                            ) {
+                                ThemeLoadError(message = restoreState.reason)
+                            }
 
-                        when (state.activeTab) {
-                            MirageTab.OVERVIEW -> HomeOverviewSection(
-                                state = state,
-                                appearance = appearance,
-                                onOpenStudio = { stateHolder.selectTab(MirageTab.STUDIO) }
-                            )
-                            MirageTab.STUDIO -> ThemeStudioSection(
-                                state = state,
-                                onSelectTheme = stateHolder::selectTheme,
-                                onApplyTheme = stateHolder::applySelectedTheme,
-                                onRetryApply = stateHolder::retryApply
-                            )
-                            MirageTab.CUSTOMIZE -> CustomizeSection(
-                                appearance = appearance,
-                                onUpdate = ::updateAppearance
-                            )
-                            MirageTab.ISLAND -> DynamicIslandSection(
-                                config = appearance.dynamicIsland,
-                                onUpdate = { nextIsland ->
-                                    updateAppearance(appearance.copy(dynamicIsland = nextIsland))
-                                }
-                            )
-                            MirageTab.SETTINGS -> ThemeSettingsSection(
-                                state = state,
-                                onRequestReset = {
-                                    if (state.activeTheme.id != BuiltInPresets.DEFAULT_THEME_ID) {
-                                        showResetConfirm = true
-                                    } else {
-                                        stateHolder.resetToDefault()
+                            when (currentTab) {
+                                MirageTab.OVERVIEW -> HomeOverviewSection(
+                                    state = state,
+                                    appearance = appearance,
+                                    onOpenStudio = { stateHolder.selectTab(MirageTab.STUDIO) }
+                                )
+                                MirageTab.STUDIO -> ThemeStudioSection(
+                                    state = state,
+                                    onSelectTheme = stateHolder::selectTheme,
+                                    onApplyTheme = stateHolder::applySelectedTheme,
+                                    onRetryApply = stateHolder::retryApply
+                                )
+                                MirageTab.CUSTOMIZE -> CustomizeSection(
+                                    appearance = appearance,
+                                    onUpdate = ::updateAppearance
+                                )
+                                MirageTab.ISLAND -> DynamicIslandSection(
+                                    config = appearance.dynamicIsland,
+                                    onUpdate = { nextIsland ->
+                                        updateAppearance(appearance.copy(dynamicIsland = nextIsland))
                                     }
-                                },
-                                onRetryApply = stateHolder::retryApply
-                            )
-                        }
+                                )
+                                MirageTab.SETTINGS -> ThemeSettingsSection(
+                                    state = state,
+                                    onRequestReset = {
+                                        if (state.activeTheme.id != BuiltInPresets.DEFAULT_THEME_ID) {
+                                            showResetConfirm = true
+                                        } else {
+                                            stateHolder.resetToDefault()
+                                        }
+                                    },
+                                    onRetryApply = stateHolder::retryApply
+                                )
+                            }
 
-                        Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(6.dp))
+                        }
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -177,13 +195,13 @@ fun MirageApp(stateHolder: ThemeStateHolder) {
                 textContentColor = tokens.textSecondary,
                 title = {
                     Text(
-                        text = "Reset to Liquid Glass?",
+                        text = "Reset to Obsidian Glass?",
                         fontWeight = FontWeight.Bold
                     )
                 },
                 text = {
                     Text(
-                        text = "This will switch the active style from ${state.activeTheme.name} back to Liquid Glass and save it on this device."
+                        text = "This will switch the active style from ${state.activeTheme.name} back to Obsidian Glass (Style #1) and save it on this device."
                     )
                 },
                 confirmButton = {
@@ -236,7 +254,7 @@ private fun HomeLauncherActivationCard() {
             text = if (isDefault) {
                 "MIRAGE Universal Launcher is active as your default Home Screen."
             } else {
-                "Set MIRAGE UI as your default Home app to switch freely between Obsidian Glass, Liquid Glass, and future OS styles without installing separate launchers."
+                "Set MIRAGE UI as your default Home app to enjoy Obsidian Glass, Liquid Glass, and future Android styles without root."
             },
             color = tokens.textSecondary,
             fontSize = 13.sp,
@@ -274,6 +292,9 @@ private fun HomeOverviewSection(
     onOpenStudio: () -> Unit
 ) {
     val tokens = MirageTheme.tokens
+    val rustProfile = remember {
+        MirageRustBridge.deviceProfile(Build.VERSION.SDK_INT, Build.MANUFACTURER ?: "Android")
+    }
 
     GlassSurfaceCard(accentBorder = tokens.accentSecondary.copy(alpha = 0.55f)) {
         Text(
@@ -293,7 +314,7 @@ private fun HomeOverviewSection(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Ready-to-use free Android theme styles (Obsidian Glass, iOS Liquid Glass, and more) in one universal launcher—no root required.",
+            text = "Powered by Rust Core (${MirageRustBridge.engineVersion()}) + Kotlin Jetpack Compose. Obsidian Glass is ready as Style #1.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
@@ -309,7 +330,7 @@ private fun HomeOverviewSection(
 
     GlassSurfaceCard {
         Text(
-            text = "DEVICE COMPATIBILITY",
+            text = "RUST DEVICE COMPATIBILITY ENGINE",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -323,7 +344,12 @@ private fun HomeOverviewSection(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "Dynamic Island: ${if (appearance.dynamicIsland.enabled) "ON" else "OFF (Independent)"} · Wallpaper: ${appearance.wallpaperStyle.label}",
+            text = "Rust Profile: $rustProfile",
+            color = tokens.textSecondary,
+            fontSize = 12.sp
+        )
+        Text(
+            text = "Dynamic Island: ${if (appearance.dynamicIsland.enabled) "ON" else "OFF"} · Wallpaper: ${appearance.wallpaperStyle.label}",
             color = tokens.textSecondary,
             fontSize = 12.sp
         )
@@ -351,7 +377,7 @@ private fun ThemeStudioSection(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Pilih kategori tema siap pakai di bawah. Tiap style punya layout Home Screen, ikon, wallpaper, Lock Screen, dan Control Center sendiri.",
+            text = "Kumpulan tema siap pakai gratis. Obsidian Glass hadir sebagai Style #1 dengan aset ikon, wallpaper, Lock Screen, dan Control Center otentik.",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 19.sp
@@ -523,7 +549,12 @@ private fun DynamicIslandSection(
     config: DynamicIslandConfig,
     onUpdate: (DynamicIslandConfig) -> Unit
 ) {
+    val context = LocalContext.current
     val tokens = MirageTheme.tokens
+    val hasOverlayPerm = remember(config.enabled) { Settings.canDrawOverlays(context) }
+    val rustOverlayState = remember(config.enabled, hasOverlayPerm) {
+        MirageRustBridge.overlayStatus(config.enabled, hasOverlayPerm)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -533,7 +564,7 @@ private fun DynamicIslandSection(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Independen dari Style & Launcher. Mengganti tema tidak akan mereset pengaturan Dynamic Island.",
+            text = "Independen dari Style & Launcher. Rust Overlay State: $rustOverlayState",
             color = tokens.textSecondary,
             fontSize = 13.sp,
             lineHeight = 19.sp
@@ -637,7 +668,7 @@ private fun ThemeSettingsSection(
 
     GlassSurfaceCard {
         Text(
-            text = "BUILD & ENGINE INFO",
+            text = "BUILD & RUST CORE INFO",
             color = tokens.accentSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -649,6 +680,11 @@ private fun ThemeSettingsSection(
             color = tokens.textPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Rust Core: ${MirageRustBridge.engineVersion()} (JNI Loaded: ${MirageRustBridge.isNativeLoaded})",
+            color = tokens.textSecondary,
+            fontSize = 12.sp
         )
         Text(
             text = "Package: ${BuildConfig.APPLICATION_ID}",

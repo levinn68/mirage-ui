@@ -1,19 +1,17 @@
 {
-  "schemaVersion": 1,
-  "catalogVersion": "0.2.0",
+  "schemaVersion": 2,
+  "catalogVersion": "2.0.0",
+  "defaultStyleId": "obsidian-glass",
   "styles": [
-    { "id": "liquid-glass", "name": "Liquid Glass", "inspiration": "iOS-inspired", "status": "available" },
-    { "id": "obsidian-glass", "name": "Obsidian Glass", "inspiration": "Smoked Frosted Glass · HyperOS-inspired", "status": "available" },
-    { "id": "one-ui", "name": "One UI", "inspiration": "Samsung-inspired", "status": "planned" },
-    { "id": "pixel-material", "name": "Pixel Material", "inspiration": "Google Pixel-inspired", "status": "planned" },
-    { "id": "nothing", "name": "Nothing", "inspiration": "Nothing-inspired", "status": "planned" },
-    { "id": "hyperos", "name": "HyperOS", "inspiration": "Xiaomi-inspired", "status": "planned" },
-    { "id": "coloros", "name": "ColorOS", "inspiration": "OPPO-inspired", "status": "planned" },
-    { "id": "originos", "name": "OriginOS", "inspiration": "vivo-inspired", "status": "planned" },
-    { "id": "oxygenos", "name": "OxygenOS", "inspiration": "OnePlus-inspired", "status": "planned" },
-    { "id": "harmony", "name": "Harmony", "inspiration": "HarmonyOS-inspired", "status": "planned" },
-    { "id": "rog-gaming", "name": "ROG Gaming", "inspiration": "Gaming interface", "status": "planned" },
-    { "id": "xperia", "name": "Xperia", "inspiration": "Sony-inspired", "status": "planned" },
-    { "id": "futuristic", "name": "Futuristic", "inspiration": "Original MIRAGE design", "status": "planned" }
+    { "id": "obsidian-glass", "name": "Obsidian Glass", "category": "Obsidian Glass", "inspiration": "Smoked Frosted Glass · OX+G4 Universal", "status": "available" },
+    { "id": "liquid-glass", "name": "Liquid Glass", "category": "iOS Liquid Glass", "inspiration": "iOS 26 Liquid Glass", "status": "available" },
+    { "id": "pixel-material", "name": "Pixel Material", "category": "Pixel Material", "inspiration": "Google Pixel-inspired", "status": "planned" },
+    { "id": "one-ui", "name": "One UI Inspired", "category": "One UI", "inspiration": "Samsung-inspired", "status": "planned" },
+    { "id": "hyperos", "name": "HyperOS Inspired", "category": "HyperOS", "inspiration": "Xiaomi-inspired", "status": "planned" },
+    { "id": "coloros", "name": "ColorOS Inspired", "category": "ColorOS", "inspiration": "OPPO-inspired", "status": "planned" },
+    { "id": "nothing", "name": "Nothing Inspired", "category": "Nothing", "inspiration": "Nothing-inspired", "status": "planned" },
+    { "id": "minimal", "name": "Minimal", "category": "Minimal", "inspiration": "Clean Monochrome", "status": "planned" },
+    { "id": "rog-gaming", "name": "ROG Gaming", "category": "ROG Gaming", "inspiration": "Gaming interface", "status": "planned" },
+    { "id": "mirage-future", "name": "Original MIRAGE", "category": "Original MIRAGE", "inspiration": "MIRAGE Future", "status": "planned" }
   ]
 }

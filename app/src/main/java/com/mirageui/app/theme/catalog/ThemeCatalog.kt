@@ -1,5 +1,6 @@
 package com.mirageui.app.theme.catalog
 
+import com.mirageui.app.core.MirageRustBridge
 import com.mirageui.app.theme.diagnostics.ThemeDiagnosticCode
 import com.mirageui.app.theme.diagnostics.ThemeDiagnosticsLogger
 import com.mirageui.app.theme.model.ThemeDefinition
@@ -9,14 +10,42 @@ import com.mirageui.app.theme.validation.ThemeValidationResult
 import com.mirageui.app.theme.validation.ThemeValidator
 
 object BuiltInPresets {
-    const val DEFAULT_THEME_ID = "liquid-glass"
+    val DEFAULT_THEME_ID: String = MirageRustBridge.defaultStyleId()
+
+    val ObsidianGlass = ThemeDefinition(
+        id = "obsidian-glass",
+        name = "Obsidian Glass",
+        description = "Style #1 · Smoked obsidian glass with silver specular bevels, OX+G4 icon pack, and monochrome stone depth.",
+        toneTag = "Style #1",
+        category = "Obsidian Glass",
+        schemaVersion = ThemeSchemaVersion.CURRENT,
+        isBuiltIn = true,
+        previewAsset = "preset_obsidian_glass",
+        tokens = ThemeTokens(
+            background = 0xFF07080AL,
+            surface = 0xCC181B20L,
+            surfaceElevated = 0xE6242830L,
+            opaqueFallbackSurface = 0xFF111318L,
+            textPrimary = 0xFFFAFAFAL,
+            textSecondary = 0xFF919191L,
+            borderSubtle = 0x59FFFFFFL,
+            highlight = 0x66E2E8F0L,
+            accentPrimary = 0xFFE2E8F0L,
+            accentSecondary = 0xFFBDFA00L,
+            success = 0xFF34D399L,
+            warning = 0xFFFBBF24L,
+            error = 0xFFF87171L,
+            focus = 0xFFCBD5E1L,
+            scrim = 0xB3030406L
+        )
+    )
 
     val LiquidGlass = ThemeDefinition(
         id = "liquid-glass",
         name = "Liquid Glass",
-        description = "Obsidian glass with silver reflections and subtle violet-cyan accents.",
-        toneTag = "Default",
-        category = "Liquid Glass",
+        description = "Translucent sapphire glass with silver reflections and subtle violet-cyan accents.",
+        toneTag = "iOS 26",
+        category = "iOS Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_liquid_glass",
@@ -44,7 +73,7 @@ object BuiltInPresets {
         name = "Obsidian Cyan",
         description = "Deep oceanic obsidian glass highlighted with crisp crystalline cyan.",
         toneTag = "Cool tone",
-        category = "Liquid Glass",
+        category = "iOS Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_obsidian_cyan",
@@ -72,7 +101,7 @@ object BuiltInPresets {
         name = "Violet Pulse",
         description = "Luminous obsidian glass infused with ambient violet and magenta tones.",
         toneTag = "Violet",
-        category = "Liquid Glass",
+        category = "iOS Liquid Glass",
         schemaVersion = ThemeSchemaVersion.CURRENT,
         isBuiltIn = true,
         previewAsset = "preset_violet_pulse",
@@ -95,35 +124,7 @@ object BuiltInPresets {
         )
     )
 
-    val ObsidianGlass = ThemeDefinition(
-        id = "obsidian-glass",
-        name = "Obsidian Glass",
-        description = "Smoked obsidian glass with silver specular bevels and monochrome slate depth.",
-        toneTag = "Smoked Glass",
-        category = "Obsidian Glass",
-        schemaVersion = ThemeSchemaVersion.CURRENT,
-        isBuiltIn = true,
-        previewAsset = "preset_obsidian_glass",
-        tokens = ThemeTokens(
-            background = 0xFF07080AL,
-            surface = 0xCC181B20L,
-            surfaceElevated = 0xE6242830L,
-            opaqueFallbackSurface = 0xFF111318L,
-            textPrimary = 0xFFFAFAFAL,
-            textSecondary = 0xFF919191L,
-            borderSubtle = 0x59FFFFFFL,
-            highlight = 0x66E2E8F0L,
-            accentPrimary = 0xFFE2E8F0L,
-            accentSecondary = 0xFFBDFA00L,
-            success = 0xFF34D399L,
-            warning = 0xFFFBBF24L,
-            error = 0xFFF87171L,
-            focus = 0xFFCBD5E1L,
-            scrim = 0xB3030406L
-        )
-    )
-
-    val all: List<ThemeDefinition> = listOf(LiquidGlass, ObsidianCyan, VioletPulse, ObsidianGlass)
+    val all: List<ThemeDefinition> = listOf(ObsidianGlass, LiquidGlass, ObsidianCyan, VioletPulse)
 }
 
 interface ThemeCatalog {
@@ -171,11 +172,11 @@ class BuiltInThemeCatalog(
         }
 
         if (validList.isEmpty()) {
-            validList.add(BuiltInPresets.LiquidGlass)
+            validList.add(BuiltInPresets.ObsidianGlass)
             diagnostics.record(
                 ThemeDiagnosticCode.CATALOG_FALLBACK_DEFAULT,
                 themeId = BuiltInPresets.DEFAULT_THEME_ID,
-                detail = "No valid themes in catalog; using compiled-in default."
+                detail = "No valid themes in catalog; using compiled-in Obsidian Glass default."
             )
         }
 
@@ -186,7 +187,7 @@ class BuiltInThemeCatalog(
         diagnostics.record(
             ThemeDiagnosticCode.CATALOG_LOADED,
             themeId = defaultTheme.id,
-            detail = "Loaded ${validatedThemes.size} valid built-in themes."
+            detail = "Loaded ${validatedThemes.size} valid built-in themes (Rust Core ${MirageRustBridge.engineVersion()})."
         )
     }
 

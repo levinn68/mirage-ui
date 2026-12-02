@@ -1,5 +1,6 @@
 package com.mirageui.app.theme
 
+import com.mirageui.app.core.MirageRustBridge
 import com.mirageui.app.launcher.IosAppIconKind
 import com.mirageui.app.launcher.IosIconPackMapper
 import com.mirageui.app.theme.catalog.BuiltInPresets
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +51,7 @@ private class FakeThemeRepository(
 class ThemeEngineTest {
 
     @Test
-    fun t001_freshInstallLoadsLiquidGlassDefault() = runTest {
+    fun t001_freshInstallLoadsObsidianGlassStyleOneDefault() = runTest {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics)
         val repo = FakeThemeRepository(stored = null)
@@ -58,12 +60,13 @@ class ThemeEngineTest {
         val outcome = manager.restoreActiveTheme()
 
         assertTrue(outcome is RestoreOutcome.Fallback)
-        assertEquals(BuiltInPresets.DEFAULT_THEME_ID, manager.getActiveTheme().id)
+        assertEquals("obsidian-glass", BuiltInPresets.DEFAULT_THEME_ID)
+        assertEquals("obsidian-glass", manager.getActiveTheme().id)
         assertEquals(ThemeDiagnosticCode.RESTORE_FALLBACK_MISSING, (outcome as RestoreOutcome.Fallback).code)
     }
 
     @Test
-    fun t002_catalogLoadsBuiltInPresetsAndSkipsInvalidEntries() {
+    fun t002_catalogLoadsBuiltInPresetsWithObsidianGlassFirstAndSkipsInvalidEntries() {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val malformed = ThemeDefinition(
             id = "BAD ID WITH SPACES",
@@ -80,7 +83,7 @@ class ThemeEngineTest {
 
         val themes = catalog.getThemes()
         assertEquals(
-            listOf("liquid-glass", "obsidian-cyan", "violet-pulse", "obsidian-glass"),
+            listOf("obsidian-glass", "liquid-glass", "obsidian-cyan", "violet-pulse"),
             themes.map { it.id }
         )
         assertTrue(diagnostics.events().any { it.code == ThemeDiagnosticCode.CATALOG_ITEM_SKIPPED })
@@ -94,10 +97,10 @@ class ThemeEngineTest {
         val manager = ThemeManager(catalog, repo, diagnostics)
         val holder = ThemeStateHolder(manager, diagnostics, backgroundScope)
 
-        holder.selectTheme("obsidian-cyan")
+        holder.selectTheme("liquid-glass")
 
-        assertEquals("obsidian-cyan", holder.uiState.value.selectedThemeId)
-        assertEquals("liquid-glass", holder.uiState.value.activeTheme.id)
+        assertEquals("liquid-glass", holder.uiState.value.selectedThemeId)
+        assertEquals("obsidian-glass", holder.uiState.value.activeTheme.id)
         assertEquals(0, repo.writeCount)
         assertNull(repo.stored)
     }
@@ -109,24 +112,24 @@ class ThemeEngineTest {
         val repo = FakeThemeRepository()
         val manager = ThemeManager(catalog, repo, diagnostics)
 
-        val applyCyan = manager.applyTheme("obsidian-cyan")
-        assertTrue(applyCyan is ApplyOutcome.Success)
-        assertEquals("obsidian-cyan", manager.getActiveTheme().id)
-        assertEquals("obsidian-cyan", repo.stored?.activeThemeId)
+        val applyLiquid = manager.applyTheme("liquid-glass")
+        assertTrue(applyLiquid is ApplyOutcome.Success)
+        assertEquals("liquid-glass", manager.getActiveTheme().id)
+        assertEquals("liquid-glass", repo.stored?.activeThemeId)
         assertEquals(ThemeSchemaVersion.CURRENT, repo.stored?.themeSchemaVersion)
 
         val relaunchedManager = ThemeManager(catalog, repo, InMemoryThemeDiagnosticsLogger())
         val restore = relaunchedManager.restoreActiveTheme()
         assertTrue(restore is RestoreOutcome.Restored)
-        assertEquals("obsidian-cyan", relaunchedManager.getActiveTheme().id)
+        assertEquals("liquid-glass", relaunchedManager.getActiveTheme().id)
 
-        val applyViolet = relaunchedManager.applyTheme("violet-pulse")
-        assertTrue(applyViolet is ApplyOutcome.Success)
-        assertEquals("violet-pulse", relaunchedManager.getActiveTheme().id)
+        val applyObsidian = relaunchedManager.applyTheme("obsidian-glass")
+        assertTrue(applyObsidian is ApplyOutcome.Success)
+        assertEquals("obsidian-glass", relaunchedManager.getActiveTheme().id)
     }
 
     @Test
-    fun t007_resetToDefaultRestoresAndPersistsLiquidGlass() = runTest {
+    fun t007_resetToDefaultRestoresAndPersistsObsidianGlass() = runTest {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics)
         val repo = FakeThemeRepository()
@@ -137,8 +140,8 @@ class ThemeEngineTest {
 
         val reset = manager.resetToDefault()
         assertTrue(reset is ApplyOutcome.Success)
-        assertEquals("liquid-glass", manager.getActiveTheme().id)
-        assertEquals("liquid-glass", repo.stored?.activeThemeId)
+        assertEquals("obsidian-glass", manager.getActiveTheme().id)
+        assertEquals("obsidian-glass", repo.stored?.activeThemeId)
     }
 
     @Test
@@ -158,8 +161,8 @@ class ThemeEngineTest {
 
         assertTrue(outcome is RestoreOutcome.Fallback)
         assertEquals(ThemeDiagnosticCode.RESTORE_FALLBACK_UNKNOWN_ID, (outcome as RestoreOutcome.Fallback).code)
-        assertEquals("liquid-glass", manager.getActiveTheme().id)
-        assertEquals("liquid-glass", repo.stored?.activeThemeId)
+        assertEquals("obsidian-glass", manager.getActiveTheme().id)
+        assertEquals("obsidian-glass", repo.stored?.activeThemeId)
     }
 
     @Test
@@ -179,7 +182,7 @@ class ThemeEngineTest {
 
         assertTrue(outcome is RestoreOutcome.Fallback)
         assertEquals(ThemeDiagnosticCode.RESTORE_FALLBACK_UNSUPPORTED_SCHEMA, (outcome as RestoreOutcome.Fallback).code)
-        assertEquals("liquid-glass", manager.getActiveTheme().id)
+        assertEquals("obsidian-glass", manager.getActiveTheme().id)
     }
 
     @Test
@@ -222,17 +225,27 @@ class ThemeEngineTest {
     }
 
     @Test
-    fun idempotentApplyOfActiveThemeSucceedsCleanly() = runTest {
+    fun idempotentApplyOfDefaultStyleSucceedsCleanly() = runTest {
         val diagnostics = InMemoryThemeDiagnosticsLogger()
         val catalog = BuiltInThemeCatalog(diagnostics)
         val repo = FakeThemeRepository()
         val manager = ThemeManager(catalog, repo, diagnostics)
 
-        val outcome = manager.applyTheme("liquid-glass")
+        val outcome = manager.applyTheme("obsidian-glass")
 
         assertTrue(outcome is ApplyOutcome.Success)
         assertTrue((outcome as ApplyOutcome.Success).idempotent)
-        assertEquals("liquid-glass", manager.getActiveTheme().id)
+        assertEquals("obsidian-glass", manager.getActiveTheme().id)
+    }
+
+    @Test
+    fun rustBridgeContractValidatesStyleIdsAndOverlayLifecycle() {
+        assertEquals("obsidian-glass", MirageRustBridge.defaultStyleId())
+        assertTrue(MirageRustBridge.isValidStyleId("obsidian-glass"))
+        assertFalse(MirageRustBridge.isValidStyleId("INVALID ID"))
+        assertEquals("STOPPED_BY_USER", MirageRustBridge.overlayStatus(false, true))
+        assertEquals("AWAITING_PERMISSION", MirageRustBridge.overlayStatus(true, false))
+        assertEquals("ACTIVE", MirageRustBridge.overlayStatus(true, true))
     }
 
     @Test
