@@ -34,6 +34,8 @@ A theme is data-driven and versioned. It may define:
 
 Theme packages must not contain executable code. The app validates metadata, asset sizes, schema version, and checksums before applying downloaded content.
 
+Built-in and imported theme packs live under `themes/packs/<pack-id>/`. Each pack provides a `pack.json` descriptor and semantic `tokens.json`; optional `icons/`, `wallpapers/`, and `previews/` directories hold data-only assets. The NOIRÉ · Obsidian Glass pack is registered as an integrated beta preset. Its binary source assets remain in the prepared source archive until imported and checksum-verified in the repository.
+
 ## Update model
 
 App binary updates and theme-content updates are separate:
