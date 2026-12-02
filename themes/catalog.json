@@ -1,18 +1,85 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.1.0",
+  "catalogVersion": "0.2.0",
   "styles": [
-    { "id": "liquid-glass", "name": "Liquid Glass", "inspiration": "iOS-inspired", "status": "planned" },
-    { "id": "one-ui", "name": "One UI", "inspiration": "Samsung-inspired", "status": "planned" },
-    { "id": "pixel-material", "name": "Pixel Material", "inspiration": "Google Pixel-inspired", "status": "planned" },
-    { "id": "nothing", "name": "Nothing", "inspiration": "Nothing-inspired", "status": "planned" },
-    { "id": "hyperos", "name": "HyperOS", "inspiration": "Xiaomi-inspired", "status": "planned" },
-    { "id": "coloros", "name": "ColorOS", "inspiration": "OPPO-inspired", "status": "planned" },
-    { "id": "originos", "name": "OriginOS", "inspiration": "vivo-inspired", "status": "planned" },
-    { "id": "oxygenos", "name": "OxygenOS", "inspiration": "OnePlus-inspired", "status": "planned" },
-    { "id": "harmony", "name": "Harmony", "inspiration": "HarmonyOS-inspired", "status": "planned" },
-    { "id": "rog-gaming", "name": "ROG Gaming", "inspiration": "Gaming interface", "status": "planned" },
-    { "id": "xperia", "name": "Xperia", "inspiration": "Sony-inspired", "status": "planned" },
-    { "id": "futuristic", "name": "Futuristic", "inspiration": "Original MIRAGE design", "status": "planned" }
+    {
+      "id": "liquid-glass",
+      "name": "Liquid Glass",
+      "inspiration": "iOS-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "one-ui",
+      "name": "One UI",
+      "inspiration": "Samsung-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "pixel-material",
+      "name": "Pixel Material",
+      "inspiration": "Google Pixel-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "nothing",
+      "name": "Nothing",
+      "inspiration": "Nothing-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "hyperos",
+      "name": "HyperOS",
+      "inspiration": "Xiaomi-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "coloros",
+      "name": "ColorOS",
+      "inspiration": "OPPO-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "originos",
+      "name": "OriginOS",
+      "inspiration": "vivo-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "oxygenos",
+      "name": "OxygenOS",
+      "inspiration": "OnePlus-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "harmony",
+      "name": "Harmony",
+      "inspiration": "HarmonyOS-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "rog-gaming",
+      "name": "ROG Gaming",
+      "inspiration": "Gaming interface",
+      "status": "planned"
+    },
+    {
+      "id": "xperia",
+      "name": "Xperia",
+      "inspiration": "Sony-inspired",
+      "status": "planned"
+    },
+    {
+      "id": "futuristic",
+      "name": "Futuristic",
+      "inspiration": "Original MIRAGE design",
+      "status": "planned"
+    },
+    {
+      "id": "noire-obsidian-glass",
+      "name": "NOIRÉ · Obsidian Glass",
+      "inspiration": "OX G4 / HyperOS 17-derived asset port, futuristic glass",
+      "status": "integrated-beta",
+      "pack": "packs/noire-obsidian-glass/pack.json"
+    }
   ]
 }
